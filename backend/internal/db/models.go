@@ -46,6 +46,30 @@ type Session struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+type ShoppingItem struct {
+	ID          uuid.UUID  `json:"id"`
+	HouseholdID uuid.UUID  `json:"household_id"`
+	ListID      uuid.UUID  `json:"list_id"`
+	Name        string     `json:"name"`
+	Quantity    *string    `json:"quantity"`
+	Category    *string    `json:"category"`
+	Position    int32      `json:"position"`
+	CheckedBy   *uuid.UUID `json:"checked_by"`
+	CheckedAt   *time.Time `json:"checked_at"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+type ShoppingList struct {
+	ID          uuid.UUID  `json:"id"`
+	HouseholdID uuid.UUID  `json:"household_id"`
+	Name        string     `json:"name"`
+	Status      string     `json:"status"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	ArchivedAt  *time.Time `json:"archived_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
 type Subject struct {
 	ID          uuid.UUID `json:"id"`
 	HouseholdID uuid.UUID `json:"household_id"`

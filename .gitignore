@@ -21,3 +21,5 @@ backend/internal/webui/dist/*
 backups/
 *.log
 .DS_Store
+# build output
+/bin/

@@ -8,8 +8,8 @@ Interface in Brazilian Portuguese. Code and docs in English.
 
 ## Status
 
-**M0 done.** Foundation, authentication, household and SPA shell work end to end.
-Tasks (M1) are next.
+**M1 done.** Foundation, authentication, household, tasks with RRULE recurrence,
+the Today screen and complete/skip/reopen work end to end. Shopping (M2) is next.
 
 ## Quickstart
 
@@ -39,10 +39,26 @@ make migrate                  # apply pending migrations
 make sqlc                     # regenerate typed queries after editing SQL
 make build                    # SPA + binary into ./bin
 make backup                   # pg_dump into ./backups
+make passwd email=you@x.com   # reset a password from the shell
 ```
 
 The API applies pending migrations on startup, so `make migrate` is only needed
 when you want the schema without booting the server.
+
+## Forgot the password
+
+There is no e-mail delivery, so recovery is either a live session or shell access
+to the server.
+
+- Logged in: **Ajustes → Senha** changes your own password and logs out your other
+  devices. The owner can also generate a one-time temporary password for the other
+  member under **Ajustes → Membros**.
+- Locked out: run the binary's recovery command on the server. It reads the new
+  password from stdin, so it never lands in the shell history:
+
+```bash
+make passwd email=you@example.com
+```
 
 ## Documents
 
@@ -58,8 +74,8 @@ when you want the schema without booting the server.
 | # | Scope | Branch | Status |
 | --- | --- | --- | --- |
 | [M0](docs/milestones/M0-foundation.md) | Foundation: compose, migrations, auth, household, SPA shell | `feat/m0-foundation` | done |
-| [M1](docs/milestones/M1-tasks.md) | Tasks, RRULE recurrence, Today screen | `feat/m1-tasks` | next |
-| [M2](docs/milestones/M2-shopping.md) | Shopping lists | `feat/m2-shopping` | — |
+| [M1](docs/milestones/M1-tasks.md) | Tasks, RRULE recurrence, Today screen | `feat/m1-tasks` | done |
+| [M2](docs/milestones/M2-shopping.md) | Shopping lists | `feat/m2-shopping` | next |
 | [M3](docs/milestones/M3-maintenance-health.md) | Subjects, maintenance, health/pets | `feat/m3-subjects` | — |
 | [M4](docs/milestones/M4-meals.md) | Recipes and weekly meal plan | `feat/m4-meals` | — |
 | [M5](docs/milestones/M5-polish.md) | PWA, backup, export, audit | `feat/m5-polish` | — |
@@ -70,8 +86,8 @@ Finances are planned for v2, after the MVP has seen real use.
 
 Start a session with:
 
-> Read AGENTS.md, SPEC.md and docs/milestones/M1-tasks.md, then implement M1 on
-> branch feat/m1-tasks.
+> Read AGENTS.md, SPEC.md and docs/milestones/M2-shopping.md, then implement M2 on
+> branch feat/m2-shopping.
 
 Each milestone file ends with a ready-to-paste handoff prompt and does not require
 context from previous sessions.

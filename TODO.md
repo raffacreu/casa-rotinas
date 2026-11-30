@@ -27,6 +27,11 @@ authoritative checklist lives in the matching brief under `docs/milestones/`.
 
 ## Done
 
+- [x] **Password change and recovery** · branch `feat/password` · done 2026-11-30
+  - [x] trocar a própria senha em Ajustes (encerra as outras sessões)
+  - [x] dono gera senha temporária para outro membro, mostrada uma vez
+  - [x] `make passwd email=...` para quem está trancado (ADR 0004)
+
 - [x] **M0 — Foundation** · branch `feat/m0-foundation` · done 2026-11-30
   - [x] compose, Makefile, Dockerfile, `.env.example`, `.dockerignore`
   - [x] migration `0001_init` + sqlc wired and generating
@@ -43,4 +48,5 @@ authoritative checklist lives in the matching brief under `docs/milestones/`.
 - [ ] M3 — subjects, maintenance, health/pets
 - [ ] M4 — recipes and weekly meal plan
 - [ ] M5 — PWA, backup/restore, export, audit
+- [ ] rate limit de login por IP (SPEC §9) — lacuna do M0, nunca implementado
 - [ ] v2 — finances

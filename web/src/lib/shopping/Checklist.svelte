@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { ApiError } from '$lib/api/client';
 	import { SHOPPING_CATEGORY_LABELS, type ShoppingItem } from '$lib/api/shopping';
+	import { quantityLabel } from '$lib/inventory/helpers';
 	import Alert from '$lib/ui/Alert.svelte';
 	import {
 		availableFilters,
@@ -87,7 +88,9 @@
 
 	function meta(item: ShoppingItem): string {
 		const parts: string[] = [];
-		if (item.quantity) {
+		if (item.quantityValue != null) {
+			parts.push(quantityLabel(item.quantityValue, item.unit ?? 'un'));
+		} else if (item.quantity) {
 			parts.push(item.quantity);
 		}
 		if (item.category) {

@@ -5,6 +5,7 @@
 	import { ApiError } from '$lib/api/client';
 	import {
 		checkShoppingItem,
+		checkoutShoppingList,
 		clearCheckedItems,
 		createShoppingItem,
 		deleteShoppingItem,
@@ -47,6 +48,8 @@
 	let clearOpen = $state(false);
 	let clearBusy = $state(false);
 	let clearError = $state('');
+
+	let checkoutBusy = $state(false);
 
 	let deleteOpen = $state(false);
 	let deleteBusy = $state(false);
@@ -250,6 +253,32 @@
 		}
 	}
 
+	async function checkout() {
+		if (!list || checkoutBusy) {
+			return;
+		}
+
+		checkoutBusy = true;
+		try {
+			const result = await checkoutShoppingList(list.id);
+			items = items.filter((item) => !item.checked);
+			list = await getShoppingList(list.id);
+			toastTone = 'success';
+			toast =
+				result.stored === 0
+					? 'Nada marcado para guardar.'
+					: `${result.stored} ${result.stored === 1 ? 'item guardado' : 'itens guardados'} no estoque.`;
+		} catch (failure) {
+			toastTone = 'error';
+			toast =
+				failure instanceof ApiError
+					? failure.message
+					: 'Não foi possível guardar as compras no estoque.';
+		} finally {
+			checkoutBusy = false;
+		}
+	}
+
 	async function removeList() {
 		if (!list || deleteBusy) {
 			return;
@@ -293,8 +322,9 @@
 					{list.status === 'archived' ? 'Reabrir' : 'Arquivar'}
 				</Button>
 				{#if checkedCount > 0}
+					<Button loading={checkoutBusy} onclick={checkout}>Guardar no estoque</Button>
 					<Button variant="secondary" onclick={() => (clearOpen = true)}>
-						Limpar marcados
+						Descartar marcados
 					</Button>
 				{/if}
 				{#if items.length === 0}
@@ -353,10 +383,11 @@
 	</form>
 </Dialog>
 
-<Dialog open={clearOpen} title="Limpar marcados" onclose={() => (clearOpen = false)}>
+<Dialog open={clearOpen} title="Descartar marcados" onclose={() => (clearOpen = false)}>
 	<div class="space-y-4">
 		<p class="text-sm leading-relaxed text-stone-600">
-			Apagar os {checkedCount} itens marcados? A lista continua aberta para a próxima compra.
+			Apagar os {checkedCount} itens marcados sem guardar no estoque? A lista continua aberta para a
+			próxima compra.
 		</p>
 		{#if clearError}
 			<Alert>{clearError}</Alert>

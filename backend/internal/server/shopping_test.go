@@ -25,17 +25,19 @@ type shoppingListListJSON struct {
 }
 
 type shoppingItemJSON struct {
-	ID        string        `json:"id"`
-	ListID    string        `json:"list_id"`
-	Name      string        `json:"name"`
-	Quantity  *string       `json:"quantity"`
-	Category  *string       `json:"category"`
-	Position  int           `json:"position"`
-	Checked   bool          `json:"checked"`
-	CheckedBy *assigneeJSON `json:"checked_by"`
-	CheckedAt *string       `json:"checked_at"`
-	CreatedBy assigneeJSON  `json:"created_by"`
-	CreatedAt string        `json:"created_at"`
+	ID            string        `json:"id"`
+	ListID        string        `json:"list_id"`
+	Name          string        `json:"name"`
+	Quantity      *string       `json:"quantity"`
+	QuantityValue *float64      `json:"quantity_value"`
+	Unit          *string       `json:"unit"`
+	Category      *string       `json:"category"`
+	Position      int           `json:"position"`
+	Checked       bool          `json:"checked"`
+	CheckedBy     *assigneeJSON `json:"checked_by"`
+	CheckedAt     *string       `json:"checked_at"`
+	CreatedBy     assigneeJSON  `json:"created_by"`
+	CreatedAt     string        `json:"created_at"`
 }
 
 type shoppingItemListJSON struct {

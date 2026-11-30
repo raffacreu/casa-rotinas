@@ -16,6 +16,21 @@ export const SHOPPING_CATEGORIES = [
 
 export type ShoppingCategory = (typeof SHOPPING_CATEGORIES)[number];
 
+export const SHOPPING_UNITS = ['un', 'kg', 'g', 'l', 'ml', 'pack', 'cx'] as const;
+
+export type ShoppingUnit = (typeof SHOPPING_UNITS)[number];
+
+/** SHOPPING_UNIT_LABELS is the pt-BR abbreviation shown next to quantities. */
+export const SHOPPING_UNIT_LABELS: Record<ShoppingUnit, string> = {
+	un: 'un',
+	kg: 'kg',
+	g: 'g',
+	l: 'L',
+	ml: 'ml',
+	pack: 'pacote',
+	cx: 'caixa'
+};
+
 /** SHOPPING_CATEGORY_LABELS is the pt-BR name shown in chips and item rows. */
 export const SHOPPING_CATEGORY_LABELS: Record<ShoppingCategory, string> = {
 	hortifruti: 'Hortifruti',
@@ -44,6 +59,8 @@ export type ShoppingItem = {
 	listId: string;
 	name: string;
 	quantity: string | null;
+	quantityValue: number | null;
+	unit: ShoppingUnit | null;
 	category: ShoppingCategory | null;
 	position: number;
 	checked: boolean;
@@ -56,6 +73,8 @@ export type ShoppingItem = {
 export type ShoppingItemInput = {
 	name?: string;
 	quantity?: string | null;
+	quantityValue?: number | null;
+	unit?: ShoppingUnit | null;
 	category?: ShoppingCategory | null;
 	position?: number;
 };
@@ -78,6 +97,8 @@ type RawItem = {
 	list_id: string;
 	name: string;
 	quantity: string | null;
+	quantity_value: number | null;
+	unit: string | null;
 	category: string | null;
 	position: number;
 	checked: boolean;
@@ -107,6 +128,12 @@ function toCategory(value: string | null): ShoppingCategory | null {
 		: null;
 }
 
+function toUnit(value: string | null): ShoppingUnit | null {
+	return value && SHOPPING_UNITS.includes(value as ShoppingUnit)
+		? (value as ShoppingUnit)
+		: null;
+}
+
 function toMember(raw: RawMember | null): MemberRef | null {
 	return raw ? { id: raw.id, displayName: raw.display_name } : null;
 }
@@ -130,6 +157,8 @@ function toItem(raw: RawItem): ShoppingItem {
 		listId: raw.list_id,
 		name: raw.name,
 		quantity: raw.quantity,
+		quantityValue: raw.quantity_value,
+		unit: toUnit(raw.unit),
 		category: toCategory(raw.category),
 		position: raw.position,
 		checked: raw.checked,
@@ -146,6 +175,8 @@ function toItemPayload(input: ShoppingItemInput): Record<string, unknown> {
 
 	if (input.name !== undefined) payload.name = input.name;
 	if (input.quantity !== undefined) payload.quantity = input.quantity ?? '';
+	if (input.quantityValue !== undefined) payload.quantity_value = input.quantityValue ?? 0;
+	if (input.unit !== undefined) payload.unit = input.unit ?? '';
 	if (input.category !== undefined) payload.category = input.category ?? '';
 	if (input.position !== undefined) payload.position = input.position;
 
@@ -238,6 +269,12 @@ export async function uncheckShoppingItem(id: string): Promise<ShoppingItem> {
 
 export async function clearCheckedItems(listId: string): Promise<void> {
 	await api<void>(`/shopping-lists/${encodeURIComponent(listId)}/clear-checked`, {
+		method: 'POST'
+	});
+}
+
+export async function checkoutShoppingList(listId: string): Promise<{ stored: number }> {
+	return api<{ stored: number }>(`/shopping-lists/${encodeURIComponent(listId)}/checkout`, {
 		method: 'POST'
 	});
 }

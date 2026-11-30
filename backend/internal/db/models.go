@@ -25,6 +25,34 @@ type HouseholdMember struct {
 	JoinedAt    time.Time `json:"joined_at"`
 }
 
+type InventoryItem struct {
+	ID          uuid.UUID  `json:"id"`
+	HouseholdID uuid.UUID  `json:"household_id"`
+	Name        string     `json:"name"`
+	Category    *string    `json:"category"`
+	Quantity    float64    `json:"quantity"`
+	Unit        string     `json:"unit"`
+	Location    *string    `json:"location"`
+	MinQuantity *float64   `json:"min_quantity"`
+	Notes       string     `json:"notes"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	UpdatedBy   *uuid.UUID `json:"updated_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+type InventoryMovement struct {
+	ID              uuid.UUID `json:"id"`
+	HouseholdID     uuid.UUID `json:"household_id"`
+	InventoryItemID uuid.UUID `json:"inventory_item_id"`
+	Delta           float64   `json:"delta"`
+	QuantityAfter   float64   `json:"quantity_after"`
+	Reason          string    `json:"reason"`
+	Note            string    `json:"note"`
+	CreatedBy       uuid.UUID `json:"created_by"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
 type Invitation struct {
 	ID          uuid.UUID  `json:"id"`
 	HouseholdID uuid.UUID  `json:"household_id"`
@@ -47,17 +75,19 @@ type Session struct {
 }
 
 type ShoppingItem struct {
-	ID          uuid.UUID  `json:"id"`
-	HouseholdID uuid.UUID  `json:"household_id"`
-	ListID      uuid.UUID  `json:"list_id"`
-	Name        string     `json:"name"`
-	Quantity    *string    `json:"quantity"`
-	Category    *string    `json:"category"`
-	Position    int32      `json:"position"`
-	CheckedBy   *uuid.UUID `json:"checked_by"`
-	CheckedAt   *time.Time `json:"checked_at"`
-	CreatedBy   uuid.UUID  `json:"created_by"`
-	CreatedAt   time.Time  `json:"created_at"`
+	ID            uuid.UUID  `json:"id"`
+	HouseholdID   uuid.UUID  `json:"household_id"`
+	ListID        uuid.UUID  `json:"list_id"`
+	Name          string     `json:"name"`
+	Quantity      *string    `json:"quantity"`
+	Category      *string    `json:"category"`
+	Position      int32      `json:"position"`
+	CheckedBy     *uuid.UUID `json:"checked_by"`
+	CheckedAt     *time.Time `json:"checked_at"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	QuantityValue *float64   `json:"quantity_value"`
+	Unit          *string    `json:"unit"`
 }
 
 type ShoppingList struct {

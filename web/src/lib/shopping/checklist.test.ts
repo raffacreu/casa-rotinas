@@ -15,6 +15,8 @@ function makeItem(partial: Partial<ShoppingItem>): ShoppingItem {
 		listId: 'list-1',
 		name: partial.name ?? 'Leite',
 		quantity: partial.quantity ?? null,
+		quantityValue: partial.quantityValue ?? null,
+		unit: partial.unit ?? null,
 		category: partial.category ?? null,
 		position: partial.position ?? 0,
 		checked: partial.checked ?? false,

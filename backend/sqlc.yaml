@@ -37,3 +37,17 @@ sql:
               import: "time"
               type: "Time"
               pointer: true
+          - column: "inventory_items.quantity"
+            go_type: "float64"
+          - column: "inventory_items.min_quantity"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "shopping_items.quantity_value"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "inventory_movements.delta"
+            go_type: "float64"
+          - column: "inventory_movements.quantity_after"
+            go_type: "float64"

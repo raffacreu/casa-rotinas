@@ -24,6 +24,10 @@ var Categories = []string{
 	"limpeza", "higiene", "pet", "outros",
 }
 
+// Units is the closed set accepted by inventory_items.unit and
+// shopping_items.unit (migration 0004_inventory).
+var Units = []string{"un", "kg", "g", "l", "ml", "pack", "cx"}
+
 const (
 	maxNameLen     = 120
 	maxQuantityLen = 40
@@ -61,17 +65,19 @@ type listView struct {
 }
 
 type itemView struct {
-	ID        string     `json:"id"`
-	ListID    string     `json:"list_id"`
-	Name      string     `json:"name"`
-	Quantity  *string    `json:"quantity"`
-	Category  *string    `json:"category"`
-	Position  int32      `json:"position"`
-	Checked   bool       `json:"checked"`
-	CheckedBy *memberRef `json:"checked_by"`
-	CheckedAt *string    `json:"checked_at"`
-	CreatedBy memberRef  `json:"created_by"`
-	CreatedAt string     `json:"created_at"`
+	ID            string     `json:"id"`
+	ListID        string     `json:"list_id"`
+	Name          string     `json:"name"`
+	Quantity      *string    `json:"quantity"`
+	QuantityValue *float64   `json:"quantity_value"`
+	Unit          *string    `json:"unit"`
+	Category      *string    `json:"category"`
+	Position      int32      `json:"position"`
+	Checked       bool       `json:"checked"`
+	CheckedBy     *memberRef `json:"checked_by"`
+	CheckedAt     *string    `json:"checked_at"`
+	CreatedBy     memberRef  `json:"created_by"`
+	CreatedAt     string     `json:"created_at"`
 }
 
 // List returns the household's lists, newest first. The default is the open
@@ -408,13 +414,15 @@ func (h *Handler) CreateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if _, err := h.q.CreateShoppingItem(r.Context(), db.CreateShoppingItemParams{
-		ID:          itemID,
-		HouseholdID: id.HouseholdID,
-		ListID:      listID,
-		Name:        input.name,
-		Quantity:    input.quantity,
-		Category:    input.category,
-		CreatedBy:   id.UserID,
+		ID:            itemID,
+		HouseholdID:   id.HouseholdID,
+		ListID:        listID,
+		Name:          input.name,
+		Quantity:      input.quantity,
+		QuantityValue: input.quantityValue,
+		Unit:          input.unit,
+		Category:      input.category,
+		CreatedBy:     id.UserID,
 	}); err != nil {
 		httpx.Internal(w, r, h.log, err)
 		return
@@ -473,12 +481,14 @@ func (h *Handler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := h.q.UpdateShoppingItem(r.Context(), db.UpdateShoppingItemParams{
-		HouseholdID: id.HouseholdID,
-		ID:          itemID,
-		Name:        input.name,
-		Quantity:    input.quantity,
-		Category:    input.category,
-		Position:    input.position,
+		HouseholdID:   id.HouseholdID,
+		ID:            itemID,
+		Name:          input.name,
+		Quantity:      input.quantity,
+		QuantityValue: input.quantityValue,
+		Unit:          input.unit,
+		Category:      input.category,
+		Position:      input.position,
 	})
 	if err != nil {
 		httpx.Internal(w, r, h.log, err)
@@ -641,17 +651,21 @@ type listPayload struct {
 }
 
 type itemPayload struct {
-	Name     *string `json:"name"`
-	Quantity *string `json:"quantity"`
-	Category *string `json:"category"`
-	Position *int    `json:"position"`
+	Name          *string  `json:"name"`
+	Quantity      *string  `json:"quantity"`
+	QuantityValue *float64 `json:"quantity_value"`
+	Unit          *string  `json:"unit"`
+	Category      *string  `json:"category"`
+	Position      *int     `json:"position"`
 }
 
 type resolvedItem struct {
-	name     string
-	quantity *string
-	category *string
-	position int32
+	name          string
+	quantity      *string
+	quantityValue *float64
+	unit          *string
+	category      *string
+	position      int32
 }
 
 // resolveItem merges the payload over base (nil when creating) and validates
@@ -681,6 +695,52 @@ func resolveItem(body itemPayload, base *itemRecord) (resolvedItem, error) {
 		}
 	} else if base != nil {
 		out.quantity = base.Quantity
+	}
+
+	// Structured quantity (migration 0004). Zero clears both fields, which lets
+	// the edit dialog remove the numeric amount without a second endpoint.
+	cleared := body.QuantityValue != nil && *body.QuantityValue == 0
+	if base != nil {
+		out.quantityValue = base.QuantityValue
+		out.unit = base.Unit
+	}
+
+	if body.QuantityValue != nil {
+		value := *body.QuantityValue
+		switch {
+		case value == 0:
+			out.quantityValue = nil
+			out.unit = nil
+		case value < 0:
+			v.Add("quantity_value", "informe uma quantidade positiva", true)
+		case value > 999_999_999.999:
+			v.Add("quantity_value", "quantidade muito grande", true)
+		default:
+			out.quantityValue = &value
+		}
+	}
+
+	if !cleared && body.Unit != nil {
+		raw := strings.TrimSpace(*body.Unit)
+		if raw == "" {
+			unit := "un"
+			out.unit = &unit
+		} else {
+			out.unit = &raw
+			v.Add("unit", "unidade inválida", !validUnit(raw))
+		}
+	}
+
+	if !cleared && out.quantityValue != nil && out.unit == nil {
+		// A quantity always carries a unit; default to "un".
+		unit := "un"
+		out.unit = &unit
+	}
+	if !cleared && out.quantityValue == nil && body.Unit != nil && strings.TrimSpace(*body.Unit) != "" {
+		v.Add("unit", "informe a quantidade antes da unidade", true)
+	}
+	if out.quantityValue == nil {
+		out.unit = nil
 	}
 
 	if body.Category != nil {
@@ -760,6 +820,8 @@ type itemRecord struct {
 	ListID        uuid.UUID
 	Name          string
 	Quantity      *string
+	QuantityValue *float64
+	Unit          *string
 	Category      *string
 	Position      int32
 	CheckedBy     *uuid.UUID
@@ -776,6 +838,8 @@ func itemRecordFromGet(row db.GetShoppingItemRow) itemRecord {
 		ListID:        row.ListID,
 		Name:          row.Name,
 		Quantity:      row.Quantity,
+		QuantityValue: row.QuantityValue,
+		Unit:          row.Unit,
 		Category:      row.Category,
 		Position:      row.Position,
 		CheckedBy:     row.CheckedBy,
@@ -793,6 +857,8 @@ func itemRecordFromList(row db.ListShoppingItemsRow) itemRecord {
 		ListID:        row.ListID,
 		Name:          row.Name,
 		Quantity:      row.Quantity,
+		QuantityValue: row.QuantityValue,
+		Unit:          row.Unit,
 		Category:      row.Category,
 		Position:      row.Position,
 		CheckedBy:     row.CheckedBy,
@@ -806,14 +872,16 @@ func itemRecordFromList(row db.ListShoppingItemsRow) itemRecord {
 
 func (rec itemRecord) view() itemView {
 	view := itemView{
-		ID:        rec.ID.String(),
-		ListID:    rec.ListID.String(),
-		Name:      rec.Name,
-		Quantity:  rec.Quantity,
-		Category:  rec.Category,
-		Position:  rec.Position,
-		Checked:   rec.CheckedAt != nil,
-		CheckedAt: formatTime(rec.CheckedAt),
+		ID:            rec.ID.String(),
+		ListID:        rec.ListID.String(),
+		Name:          rec.Name,
+		Quantity:      rec.Quantity,
+		QuantityValue: rec.QuantityValue,
+		Unit:          rec.Unit,
+		Category:      rec.Category,
+		Position:      rec.Position,
+		Checked:       rec.CheckedAt != nil,
+		CheckedAt:     formatTime(rec.CheckedAt),
 		CreatedBy: memberRef{
 			ID:          rec.CreatedBy.String(),
 			DisplayName: deref(rec.CreatedByName),
@@ -857,6 +925,15 @@ func validStatus(value string) bool {
 func validCategory(value string) bool {
 	for _, category := range Categories {
 		if category == value {
+			return true
+		}
+	}
+	return false
+}
+
+func validUnit(value string) bool {
+	for _, unit := range Units {
+		if unit == value {
 			return true
 		}
 	}

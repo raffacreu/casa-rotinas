@@ -13,6 +13,7 @@ import (
 	"github.com/kraven_pedra/casa-rotinas/internal/db"
 	"github.com/kraven_pedra/casa-rotinas/internal/household"
 	"github.com/kraven_pedra/casa-rotinas/internal/httpx"
+	"github.com/kraven_pedra/casa-rotinas/internal/inventory"
 	"github.com/kraven_pedra/casa-rotinas/internal/occurrences"
 	"github.com/kraven_pedra/casa-rotinas/internal/shopping"
 	"github.com/kraven_pedra/casa-rotinas/internal/tasks"
@@ -46,6 +47,7 @@ func New(d Deps) http.Handler {
 	taskHandler := tasks.NewHandler(q, occurrenceGenerator, d.Log, now)
 	occurrenceHandler := occurrences.NewHandler(q, d.Log, now)
 	shoppingHandler := shopping.NewHandler(q, d.Log, now)
+	inventoryHandler := inventory.NewHandler(q, d.Pool, d.Log, now)
 
 	mux := http.NewServeMux()
 
@@ -91,6 +93,17 @@ func New(d Deps) http.Handler {
 	mux.Handle("DELETE /api/v1/items/{id}", authHandler.Require(http.HandlerFunc(shoppingHandler.DeleteItem)))
 	mux.Handle("POST /api/v1/items/{id}/check", authHandler.Require(http.HandlerFunc(shoppingHandler.Check)))
 	mux.Handle("POST /api/v1/items/{id}/uncheck", authHandler.Require(http.HandlerFunc(shoppingHandler.Uncheck)))
+
+	mux.Handle("GET /api/v1/inventory", authHandler.Require(http.HandlerFunc(inventoryHandler.List)))
+	mux.Handle("POST /api/v1/inventory", authHandler.Require(http.HandlerFunc(inventoryHandler.Create)))
+	mux.Handle("GET /api/v1/inventory/{id}", authHandler.Require(http.HandlerFunc(inventoryHandler.Get)))
+	mux.Handle("PATCH /api/v1/inventory/{id}", authHandler.Require(http.HandlerFunc(inventoryHandler.Update)))
+	mux.Handle("DELETE /api/v1/inventory/{id}", authHandler.Require(http.HandlerFunc(inventoryHandler.Delete)))
+	mux.Handle("POST /api/v1/inventory/{id}/consume", authHandler.Require(http.HandlerFunc(inventoryHandler.Consume)))
+	mux.Handle("POST /api/v1/inventory/{id}/adjust", authHandler.Require(http.HandlerFunc(inventoryHandler.Adjust)))
+	mux.Handle("POST /api/v1/inventory/{id}/finish", authHandler.Require(http.HandlerFunc(inventoryHandler.Finish)))
+	mux.Handle("GET /api/v1/inventory/{id}/movements", authHandler.Require(http.HandlerFunc(inventoryHandler.Movements)))
+	mux.Handle("POST /api/v1/shopping-lists/{id}/checkout", authHandler.Require(http.HandlerFunc(inventoryHandler.Checkout)))
 
 	// Unknown API paths must never fall through to the SPA shell.
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

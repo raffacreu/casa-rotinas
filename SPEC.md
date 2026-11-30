@@ -102,14 +102,20 @@ Each domain lists user stories and acceptance criteria. All screens are `pt-BR`.
 occurrence for each Monday inside the window exactly once, even after the server
 restarts mid-job.
 
-### D2 — Shopping (independent of tasks)
+### D2 — Shopping and stock (independent of tasks)
 
 - As a member, I add items to the shared list from my phone, in one tap.
 - As a member, I see who added each item and who checked it off.
 - As a member, I archive a finished list; items stay queryable.
+- As a member, I turn the checked items into stock when I get home, keeping the
+  list ready to reuse.
+- As a member, I keep the pantry inventory with quantity, unit, location and an
+  optional minimum; when something runs out it goes back to the open list.
 
 **Acceptance:** two sessions (two browsers) see the same list after a reload; an
-item checked in one shows as checked in the other.
+item checked in one shows as checked in the other; checking out merges the bought
+quantities into stock exactly once. Stock is scoped per household and every
+movement records who changed the balance.
 
 ### D3 — Home maintenance (`category = maintenance`, `subject.kind = appliance`)
 
@@ -160,7 +166,9 @@ is `not null references households(id) on delete cascade` unless stated otherwis
 | `tasks` | `id`, `household_id`, `title`, `notes`, `category` in (`chore`,`maintenance`,`health`,`other`), `assignee_id ?`, `subject_id ?`, `rrule ?`, `dtstart date not null`, `due_time ?`, `active bool`, `created_by` |
 | `task_occurrences` | `id`, `household_id`, `task_id`, `due_on date`, `status` in (`pending`,`done`,`skipped`), `completed_by ?`, `completed_at ?`, `note`; unique (`task_id`,`due_on`) |
 | `shopping_lists` | `id`, `household_id`, `name`, `status` in (`open`,`archived`), `created_by`, `archived_at ?` |
-| `shopping_items` | `id`, `household_id`, `list_id`, `name`, `quantity text ?`, `category ?`, `position int`, `checked_by ?`, `checked_at ?`, `created_by` |
+| `shopping_items` | `id`, `household_id`, `list_id`, `name`, `quantity text ?`, `quantity_value numeric(12,3) ?`, `unit ?`, `category ?`, `position int`, `checked_by ?`, `checked_at ?`, `created_by` |
+| `inventory_items` | `id`, `household_id`, `name`, `category ?`, `quantity numeric(12,3)`, `unit`, `location ?`, `min_quantity numeric(12,3) ?`, `notes`, `created_by`, `updated_by ?`, `updated_at` |
+| `inventory_movements` | `id`, `household_id`, `inventory_item_id`, `delta numeric(12,3)`, `quantity_after numeric(12,3)`, `reason` in (`purchase`,`consume`,`adjust`,`discard`,`initial`), `note`, `created_by` |
 | `recipes` | `id`, `household_id`, `title`, `servings int ?`, `ingredients jsonb`, `steps jsonb`, `notes` |
 | `meal_plan_entries` | `id`, `household_id`, `plan_date date`, `slot` in (`breakfast`,`lunch`,`dinner`,`snack`), `recipe_id ?`, `free_text ?`; unique (`household_id`,`plan_date`,`slot`) |
 
@@ -198,6 +206,12 @@ GET|POST      /api/v1/shopping-lists/{id}/items
 PATCH|DELETE  /api/v1/items/{id}
 POST          /api/v1/items/{id}/check | uncheck
 
+GET|POST      /api/v1/inventory
+GET|PATCH|DELETE /api/v1/inventory/{id}
+POST          /api/v1/inventory/{id}/consume | adjust | finish
+GET           /api/v1/inventory/{id}/movements
+POST          /api/v1/shopping-lists/{id}/checkout
+
 GET|POST      /api/v1/recipes
 GET|PATCH|DELETE /api/v1/recipes/{id}
 GET           /api/v1/meal-plan?from=&to=
@@ -224,6 +238,7 @@ PUT|DELETE    /api/v1/meal-plan/{date}/{slot}
 | M0 | Foundation: compose, migrations, auth, household, SPA shell, backup | Both members log in to the same household; `make check` green |
 | M1 | Tasks + RRULE + occurrence job + Today screen + complete/skip | A weekly chore appears on its own and is completed from a phone |
 | M2 | Shopping lists and items | Shared list stays in sync across two browsers |
+| M2.5 | Inventory fed by the shopping list | Checkout fills the pantry; "acabou" returns to the list |
 | M3 | Subjects + maintenance + health views | Overdue maintenance with "last done" is visible per appliance |
 | M4 | Recipes + weekly meal plan | A full week is planned and copied from last week |
 | M5 | PWA, export, seed, polish | Installs to the home screen; read-only offline works |
@@ -238,5 +253,8 @@ Detailed briefs: `docs/milestones/M0-foundation.md` ... `M5-polish.md`.
 - Should the shopping list be a special case of tasks? Current decision: **no** —
   different lifecycle (many items, bulk check-off) and it would pollute the Today
   screen.
+- Should inventory convert units (500 g ↔ 0.5 kg)? Current decision: **no** —
+  different units are different rows; conversion adds density/rounding questions
+  the household does not need yet.
 - Multi-device conflict on `meal_plan_entries` uses last-write-wins. Acceptable for
   two users; revisit if it bites.

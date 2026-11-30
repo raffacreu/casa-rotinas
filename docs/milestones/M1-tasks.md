@@ -4,6 +4,37 @@
 **Depends on:** M0 (auth, household, shell).
 **Read first:** `AGENTS.md`, `SPEC.md` §5 (core model), §6 D1, §7, §9.
 
+## Status
+
+**Done** — 2026-11-30, branch `feat/m1-tasks`. `make check` green. Verified end to
+end against the built binary: a weekly chore materialized 9 occurrences, a server
+restart kept the count, and the Today screen completed a row with the optimistic
+path in a real browser at 375px and 1280px.
+
+Deliberate additions and findings, so later sessions are not surprised:
+
+- **Yearly recurrence in the builder.** `FREQ=YEARLY` is valid for the backend
+  (annual vaccines arrive in M3/M4), but without a preset `humanize()` leaked the
+  raw rule and editing such a task silently dropped the recurrence. The builder
+  now offers "Anual"; the brief's four presets are unchanged.
+- **`tasks.due_time` exists and the API accepts/returns `"HH:MM"`**, but the M1
+  form has no time field because the brief's form list omits it. The column is
+  part of `SPEC.md` §7 and had to exist now.
+- **Today rows are not a single tap target.** The checkbox completes and the
+  title opens the task; a row containing a link cannot also be one button without
+  breaking R16. Every target is at least 44px.
+- **Overdue and upcoming rows show the due date.** A task with three missed
+  occurrences produced three identical-looking rows; the date chip is what tells
+  them apart.
+- **`web/src/lib/dates.ts` was missing** and R13 requires it. "Today" always comes
+  from `todayIn(household.timezone)`.
+- **`server.Deps.Now`** injects the clock into task/occurrence handlers and the
+  generator, so handler tests are deterministic instead of racing midnight.
+- Decisions recorded: `docs/decisions/0002-rrule-limits.md` (yearly cap) and
+  `docs/decisions/0003-occurrence-backfill.md` (backfill from `dtstart`).
+- Skipped maintenance occurrences still leave the overdue bucket in M1; M3 owns
+  the category-aware rule (`TODO(M3)` in `internal/occurrences/handlers.go`).
+
 ## Goal
 
 The product's core loop: define a routine once, have it appear on the right days
@@ -131,25 +162,35 @@ POST   /api/v1/occurrences/{id}/reopen
 
 ## Checklist
 
-- [ ] migration 0002 + sqlc regenerated
-- [ ] rrule parse/validate/expand in Go, unit-tested (valid, invalid, exploding)
-- [ ] generator: idempotent, transactional per household, tested twice-run
-- [ ] task CRUD endpoints + occurrence endpoints
-- [ ] `web/src/lib/rrule.ts` build + humanize, unit-tested
-- [ ] `RecurrenceBuilder.svelte` used in the task form
-- [ ] Today screen with three sections, optimistic complete
-- [ ] task list, task form, history
-- [ ] empty/loading/error states on every screen
-- [ ] `make check` green
+- [x] migration 0002 + sqlc regenerated
+- [x] rrule parse/validate/expand in Go, unit-tested (valid, invalid, exploding)
+- [x] generator: idempotent, transactional per household, tested twice-run
+- [x] task CRUD endpoints + occurrence endpoints
+- [x] `web/src/lib/rrule.ts` build + humanize, unit-tested
+- [x] `RecurrenceBuilder.svelte` used in the task form
+- [x] Today screen with three sections, optimistic complete
+- [x] task list, task form, history
+- [x] empty/loading/error states on every screen
+- [x] `make check` green
 
 ## Handoff
 
 ```
-Implement milestone M1 of casa-rotinas. Read AGENTS.md, SPEC.md §5-§7 and
-docs/milestones/M1-tasks.md. M0 is already done (auth + household + SPA shell).
-Work on branch feat/m1-tasks. Focus on correctness of the occurrence
-materialization job and the RRULE builder. Run `make check` and update the
-checklist. Do not start M2.
+M1 is done on feat/m1-tasks (see Status above). Next milestone: M2, shopping
+lists, on branch feat/m2-shopping branched from main.
+
+What M1 leaves in place:
+- internal/tasks: rrule.go (Parse/Validate/Expand) and handlers.go (task CRUD).
+  The recurrence rules are validated once at the boundary; the generator trusts
+  the stored string.
+- internal/occurrences: generator.go (Run/SyncTask, advisory lock per household)
+  and handlers.go (buckets, complete/skip/reopen). New writes must call
+  Generator.SyncTask or the 6h ticker is the only thing that catches up.
+- web/src/lib/dates.ts and rrule.ts are the only places that touch calendar
+  dates and RRULE strings. Reuse them; do not add Date arithmetic elsewhere.
+- docs/decisions/0002 and 0003 explain the recurrence cap and the backfill.
+
+Run `make check` before finishing and update this checklist plus TODO.md.
 ```
 
 Next: `M2-shopping.md`.

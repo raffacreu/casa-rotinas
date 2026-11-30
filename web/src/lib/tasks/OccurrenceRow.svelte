@@ -10,9 +10,18 @@
 		dateLabel?: string | null;
 		busy?: boolean;
 		oncomplete: (occurrence: Occurrence) => void;
+		/** When provided, renders a secondary action that opens the skip dialog. */
+		onskip?: (occurrence: Occurrence) => void;
 	};
 
-	let { occurrence, showDays = false, dateLabel = null, busy = false, oncomplete }: Props = $props();
+	let {
+		occurrence,
+		showDays = false,
+		dateLabel = null,
+		busy = false,
+		oncomplete,
+		onskip
+	}: Props = $props();
 
 	const assigneeName = $derived(occurrence.task.assignee?.displayName.split(' ')[0] ?? '');
 </script>
@@ -60,5 +69,20 @@
 			{occurrence.daysOverdue}
 			{occurrence.daysOverdue === 1 ? 'dia' : 'dias'}
 		</span>
+	{/if}
+
+	{#if onskip}
+		<button
+			type="button"
+			class="grid size-11 shrink-0 place-items-center rounded-full text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+			aria-label="Pular {occurrence.task.title}"
+			onclick={() => onskip(occurrence)}
+		>
+			<svg viewBox="0 0 20 20" fill="currentColor" class="size-5" aria-hidden="true">
+				<circle cx="4" cy="10" r="1.6" />
+				<circle cx="10" cy="10" r="1.6" />
+				<circle cx="16" cy="10" r="1.6" />
+			</svg>
+		</button>
 	{/if}
 </li>

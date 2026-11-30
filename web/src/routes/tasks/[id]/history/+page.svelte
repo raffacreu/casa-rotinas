@@ -2,7 +2,12 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { ApiError } from '$lib/api/client';
-	import { listTaskOccurrences, type Occurrence, type OccurrenceStatus } from '$lib/api/occurrences';
+	import {
+		listTaskOccurrences,
+		reopenOccurrence,
+		type Occurrence,
+		type OccurrenceStatus
+	} from '$lib/api/occurrences';
 	import { getTask, type Task } from '$lib/api/tasks';
 	import { formatShort } from '$lib/dates';
 	import { humanize } from '$lib/rrule';
@@ -27,6 +32,8 @@
 	let occurrences = $state<Occurrence[]>([]);
 	let loading = $state(true);
 	let error = $state('');
+	let actionError = $state('');
+	let reopening = $state('');
 
 	onMount(load);
 
@@ -46,6 +53,29 @@
 				failure instanceof ApiError ? failure.message : 'Não foi possível carregar o histórico.';
 		} finally {
 			loading = false;
+		}
+	}
+
+	// The API enforces the 24h window; hiding the button after that avoids an
+	// action that can only fail.
+	function canReopen(occurrence: Occurrence): boolean {
+		if (occurrence.status === 'pending' || !occurrence.completedAt) {
+			return false;
+		}
+		return Date.now() - Date.parse(occurrence.completedAt) < 24 * 60 * 60 * 1000;
+	}
+
+	async function reopen(occurrence: Occurrence) {
+		reopening = occurrence.id;
+		actionError = '';
+		try {
+			await reopenOccurrence(occurrence.id);
+			await load();
+		} catch (failure) {
+			actionError =
+				failure instanceof ApiError ? failure.message : 'Não foi possível reabrir a ocorrência.';
+		} finally {
+			reopening = '';
 		}
 	}
 
@@ -98,6 +128,10 @@
 			{/if}
 		</section>
 	{:else}
+		{#if actionError}
+			<Alert>{actionError}</Alert>
+		{/if}
+
 		<ul class="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200">
 			{#each occurrences as occurrence (occurrence.id)}
 				<li class="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -117,6 +151,16 @@
 							<span class="mt-0.5 block text-stone-600">“{occurrence.note}”</span>
 						{/if}
 					</span>
+					{#if canReopen(occurrence)}
+						<button
+							type="button"
+							class="inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-50"
+							disabled={reopening === occurrence.id}
+							onclick={() => reopen(occurrence)}
+						>
+							{reopening === occurrence.id ? 'Reabrindo…' : 'Reabrir'}
+						</button>
+					{/if}
 				</li>
 			{/each}
 		</ul>

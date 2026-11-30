@@ -17,6 +17,7 @@ authoritative checklist lives in the matching brief under `docs/milestones/`.
   - [x] `RecurrenceBuilder.svelte` in the task form
   - [x] Today screen: Atrasadas / Hoje / Próximos 7 dias, optimistic complete
   - [x] task list, task form, history
+  - [x] skip with a reason from Today and reopen from the history
   - [x] `make check` green
 
 ## Next

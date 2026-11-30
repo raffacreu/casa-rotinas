@@ -32,6 +32,13 @@ Deliberate additions and findings, so later sessions are not surprised:
   generator, so handler tests are deterministic instead of racing midnight.
 - Decisions recorded: `docs/decisions/0002-rrule-limits.md` (yearly cap) and
   `docs/decisions/0003-occurrence-backfill.md` (backfill from `dtstart`).
+- **Skip and reopen are reachable from the UI.** The brief's UI list only asks for
+  completion, but `SPEC.md` §6 D1 wants "skipped (records why)". Pending rows on
+  Today carry a "Pular" action that opens a native `<dialog>` asking for a reason;
+  the history offers "Reabrir" while the 24h window is open. Both still validated
+  by the API.
+- **`make dev` now loads `.env`.** The M0 recipe never exported it, so the backend
+  died with "DATABASE_URL is required" unless the shell had the variables already.
 - Skipped maintenance occurrences still leave the overdue bucket in M1; M3 owns
   the category-aware rule (`TODO(M3)` in `internal/occurrences/handlers.go`).
 

@@ -72,5 +72,11 @@
 
 			<Button type="submit" full loading={submitting} disabled={submitting}>Entrar</Button>
 		</form>
+
+		<p class="mt-6 text-xs leading-relaxed text-stone-500">
+			Esqueceu a senha? Peça para quem administra a casa redefinir em Ajustes, ou rode
+			<code class="rounded bg-stone-100 px-1 py-0.5 font-mono text-[11px]">make passwd</code>
+			no servidor.
+		</p>
 	</div>
 </main>

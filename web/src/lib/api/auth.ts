@@ -36,6 +36,19 @@ export const login = (email: string, password: string) =>
 
 export const logout = () => api<void>('/auth/logout', { method: 'POST' });
 
+export const changePassword = (currentPassword: string, newPassword: string) =>
+	api<void>('/auth/password', {
+		method: 'POST',
+		body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
+	});
+
+/** resetMemberPassword returns the generated password exactly once. */
+export const resetMemberPassword = (memberId: string) =>
+	api<{ email: string; password: string }>(
+		`/members/${encodeURIComponent(memberId)}/password`,
+		{ method: 'POST' }
+	);
+
 export const createInvite = (email: string) =>
 	api<InviteCreated>('/invitations', {
 		method: 'POST',

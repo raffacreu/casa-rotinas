@@ -18,7 +18,7 @@
 
 	const navItems: NavItem[] = [
 		{ href: '/', label: 'Hoje' },
-		{ href: '/tasks', label: 'Tarefas', soon: 'M1' },
+		{ href: '/tasks', label: 'Tarefas' },
 		{ href: '/shopping', label: 'Compras', soon: 'M2' },
 		{ href: '/settings', label: 'Ajustes' }
 	];

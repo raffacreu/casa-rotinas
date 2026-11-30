@@ -497,8 +497,9 @@ func validateProfile(displayName, password string) error {
 	v := httpx.Validate{}
 	v.Add("display_name", "informe seu nome", displayName == "")
 	v.Add("display_name", "máximo de 80 caracteres", runeLen(displayName) > 80)
-	v.Add("password", "mínimo de 8 caracteres", len(password) < 8)
-	v.Add("password", "máximo de 128 caracteres", len(password) > 128)
+	if problem := PasswordProblem(password); problem != "" {
+		v.Add("password", problem, true)
+	}
 	return v.Err()
 }
 

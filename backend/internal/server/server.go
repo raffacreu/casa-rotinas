@@ -54,6 +54,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)
 	mux.HandleFunc("POST /api/v1/auth/logout", authHandler.Logout)
 	mux.Handle("GET /api/v1/me", authHandler.Require(http.HandlerFunc(authHandler.Me)))
+	mux.Handle("POST /api/v1/auth/password", authHandler.Require(http.HandlerFunc(authHandler.ChangePassword)))
+	mux.Handle("POST /api/v1/members/{id}/password", authHandler.Require(http.HandlerFunc(authHandler.ResetMemberPassword)))
 
 	mux.Handle("GET /api/v1/household", authHandler.Require(http.HandlerFunc(householdHandler.Get)))
 	mux.Handle("PATCH /api/v1/household", authHandler.Require(http.HandlerFunc(householdHandler.Update)))

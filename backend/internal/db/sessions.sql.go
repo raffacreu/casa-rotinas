@@ -68,6 +68,27 @@ func (q *Queries) DeleteSession(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const deleteSessionsByUser = `-- name: DeleteSessionsByUser :execrows
+DELETE FROM sessions
+WHERE user_id = $1
+  AND ($2::uuid IS NULL OR id <> $2::uuid)
+`
+
+type DeleteSessionsByUserParams struct {
+	UserID        uuid.UUID  `json:"user_id"`
+	KeepSessionID *uuid.UUID `json:"keep_session_id"`
+}
+
+// Revokes every session of a user. keep_session_id preserves one session, which
+// is how a password change avoids logging the caller out.
+func (q *Queries) DeleteSessionsByUser(ctx context.Context, arg DeleteSessionsByUserParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSessionsByUser, arg.UserID, arg.KeepSessionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getSessionByTokenHash = `-- name: GetSessionByTokenHash :one
 SELECT s.id,
        s.user_id,

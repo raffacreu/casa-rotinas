@@ -11,3 +11,8 @@ SELECT * FROM users WHERE id = sqlc.arg(id);
 INSERT INTO users (id, email, password_hash, display_name)
 VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.arg(password_hash), sqlc.arg(display_name))
 RETURNING *;
+-- name: UpdateUserPassword :exec
+UPDATE users
+SET password_hash = sqlc.arg(password_hash),
+    updated_at    = now()
+WHERE id = sqlc.arg(id);

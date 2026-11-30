@@ -29,3 +29,9 @@ DELETE FROM sessions WHERE id = sqlc.arg(id);
 
 -- name: DeleteExpiredSessions :execrows
 DELETE FROM sessions WHERE expires_at < now();
+-- Revokes every session of a user. keep_session_id preserves one session, which
+-- is how a password change avoids logging the caller out.
+-- name: DeleteSessionsByUser :execrows
+DELETE FROM sessions
+WHERE user_id = sqlc.arg(user_id)
+  AND (sqlc.narg(keep_session_id)::uuid IS NULL OR id <> sqlc.narg(keep_session_id)::uuid);

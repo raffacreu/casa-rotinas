@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/kraven_pedra/casa-rotinas/internal/httpx"
 	"github.com/kraven_pedra/casa-rotinas/internal/identity"
 )
@@ -121,6 +123,52 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	}
 	h.clearCookie(w)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ChangePassword replaces the caller's own password.
+func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
+	}
+	if err := httpx.BindInto(w, r, &body); err != nil {
+		if !httpx.WriteBadRequest(w, r, err) {
+			httpx.Internal(w, r, h.log, err)
+		}
+		return
+	}
+
+	err := h.svc.ChangePassword(r.Context(), identity.MustFromContext(r.Context()), ChangePasswordInput{
+		CurrentPassword: body.CurrentPassword,
+		NewPassword:     body.NewPassword,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ResetMemberPassword generates a temporary password for another member. The
+// password is in the response once and never stored or logged (R2).
+func (h *Handler) ResetMemberPassword(w http.ResponseWriter, r *http.Request) {
+	targetID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		httpx.NotFound(w, r)
+		return
+	}
+
+	res, err := h.svc.ResetPassword(r.Context(), identity.MustFromContext(r.Context()), targetID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{
+		"email":    res.Email,
+		"password": res.Password,
+	})
 }
 
 // Me returns the caller's identity.
@@ -260,6 +308,10 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.WriteProblem(w, r, http.StatusGone, "convite inválido ou expirado")
 	case errors.Is(err, ErrEmailTaken):
 		httpx.Conflict(w, r, "este e-mail já está cadastrado")
+	case errors.Is(err, ErrForbidden):
+		httpx.Forbidden(w, r, "só o dono da casa pode redefinir a senha de outra pessoa")
+	case errors.Is(err, ErrMemberNotFound):
+		httpx.NotFound(w, r)
 	default:
 		httpx.Internal(w, r, h.log, err)
 	}

@@ -1,18 +1,23 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/kraven_pedra/casa-rotinas/internal/auth"
 	"github.com/kraven_pedra/casa-rotinas/internal/config"
 	"github.com/kraven_pedra/casa-rotinas/internal/database"
 	"github.com/kraven_pedra/casa-rotinas/internal/db"
@@ -21,6 +26,16 @@ import (
 )
 
 func main() {
+	// `passwd` is the locked-out recovery path: it needs the database and nothing
+	// else, so it runs before config.Load (ADR 0004).
+	if len(os.Args) > 1 && os.Args[1] == "passwd" {
+		if err := runPasswd(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "erro:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	if err := run(); err != nil {
 		slog.Error("fatal", slog.String("error", err.Error()))
 		os.Exit(1)
@@ -103,6 +118,57 @@ func run() error {
 	}
 	log.Info("stopped")
 	return nil
+}
+
+// runPasswd rewrites an account password from the shell. The password comes from
+// stdin so it never lands in the shell history or the process arguments.
+func runPasswd(args []string) error {
+	flags := flag.NewFlagSet("passwd", flag.ContinueOnError)
+	email := flags.String("email", "", "e-mail da conta")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if strings.TrimSpace(*email) == "" {
+		return errors.New("uso: casa-rotinas passwd --email <email> (a senha é lida da entrada padrão)")
+	}
+
+	dbURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	if dbURL == "" {
+		return errors.New("DATABASE_URL não está definida")
+	}
+
+	password, err := readPassword(os.Stdin)
+	if err != nil {
+		return err
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := database.Open(ctx, dbURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	revoked, err := auth.ResetPasswordByEmail(ctx, pool, *email, password)
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("senha atualizada para %s (%d sessões encerradas)\n", strings.ToLower(strings.TrimSpace(*email)), revoked)
+	return nil
+}
+
+func readPassword(r io.Reader) (string, error) {
+	scanner := bufio.NewScanner(r)
+	if !scanner.Scan() {
+		if err := scanner.Err(); err != nil {
+			return "", err
+		}
+		return "", errors.New("nenhuma senha recebida na entrada padrão")
+	}
+	return scanner.Text(), nil
 }
 
 func runOccurrenceJob(ctx context.Context, generator *occurrences.Generator, log *slog.Logger) {

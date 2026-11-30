@@ -1,0 +1,23 @@
+# env
+.env
+.env.local
+
+# go
+backend/tmp/
+backend/server
+*.test
+
+# node
+node_modules/
+web/.svelte-kit/
+web/build/
+npm-debug.log*
+
+# embedded SPA build output (keep the placeholder so go:embed always compiles)
+backend/internal/webui/dist/*
+!backend/internal/webui/dist/.gitkeep
+
+# runtime
+backups/
+*.log
+.DS_Store

@@ -1,0 +1,15 @@
+.git
+.gitignore
+node_modules
+web/node_modules
+web/build
+web/.svelte-kit
+backend/tmp
+bin
+backups
+.env
+.env.*
+!.env.example
+*.log
+README.md
+docs

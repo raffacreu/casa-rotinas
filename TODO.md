@@ -5,21 +5,16 @@ authoritative checklist lives in the matching brief under `docs/milestones/`.
 
 ## Now
 
-- [ ] **M2 — Shopping lists** · branch `feat/m2-shopping`
-  - [ ] migration `0003_shopping`: `shopping_lists`, `shopping_items` (category com CHECK) + 2 índices
-  - [ ] queries + `make sqlc`
-  - [ ] lists: `GET` (open|archived|all), `POST`, `PATCH` (name/status), `DELETE` (409 se tiver itens)
-  - [ ] items: `GET`, `POST` (position = max+1), `PATCH`, `DELETE`
-  - [ ] `check` idempotente, `uncheck`, `clear-checked`
-  - [ ] archive + lista aberta mais recente como padrão
-  - [ ] polling: focus + `visibilitychange` + 15s, limpo no unmount (sem SSE)
-  - [ ] `/shopping` e `/shopping/[id]`: quick add fixo, contador `7 de 12`, grupo "no carrinho", chips por categoria
-  - [ ] estados vazio/carregando/erro; 375px e 1280px
-  - [ ] httptest por endpoint (feliz + falha), isolamento entre casas
-  - [ ] `make check` verde
-  - [ ] merge na `main` + push
+_Nada em andamento. Próximo: M2.5 (estoque)._
 
 ## Next
+
+- [ ] **M2.5 — Estoque (inventário)** · branch `feat/inventory` (brief a criar em `docs/milestones/M2.5-inventory.md`)
+  - [ ] migração `0004_inventory`: `inventory_items`, `inventory_movements`, `quantity_value`/`unit` em `shopping_items`
+  - [ ] CRUD + `consume` / `adjust` / `finish` + `checkout` compras→estoque
+  - [ ] `/inventory`: busca, local, "acabando"/"sem estoque", histórico de movimentos
+  - [ ] nav de 5 abas; "Guardar no estoque" em `/shopping/[id]`
+  - [ ] ADR 0006 + SPEC §6/§7/§8 + seed/export do M5
 
 - [ ] M3 — subjects, maintenance, health/pets
 - [ ] M4 — recipes and weekly meal plan
@@ -33,8 +28,28 @@ authoritative checklist lives in the matching brief under `docs/milestones/`.
 - [ ] `tasks.due_time`: API aceita/retorna, mas o form do M1 não tem campo de hora
 - [ ] filtro por responsável na lista de tarefas (o brief do M1 cita, a API não tem)
 - [ ] `make db-shell` + `docs/queries.sql` com as consultas de inspeção (DX, opcional)
+- [ ] seed/export do M5 precisam incluir `inventory_items`/`inventory_movements` — concluir no M2.5
 
 ## Done
+
+- [x] **M2 — Shopping lists** · branch `feat/m2-shopping` · done 2026-11-30
+  - [x] branch criada a partir da `main` (main limpa em `cf24da4`)
+  - [x] migration `0003_shopping`: `shopping_lists`, `shopping_items` (category com CHECK) + 2 índices
+  - [x] queries `shopping.sql` + `make sqlc` regenerado
+  - [x] lists: `GET` (open|archived|all), `GET /{id}`, `POST`, `PATCH` (name/status), `DELETE` (409 se tiver itens)
+  - [x] items: `GET`, `POST` (position = max+1), `PATCH`, `DELETE`
+  - [x] `check` idempotente, `uncheck`, `clear-checked` (apaga os marcados, ADR 0005)
+  - [x] archive/desarquive + lista aberta mais recente como padrão
+  - [x] rotas no `server.go` + relógio injetado para `checked_at`
+  - [x] polling: focus + `visibilitychange` + 15s, limpo no unmount (sem SSE)
+  - [x] `web/src/lib/api/shopping.ts`, helper de polling e helper de checklist testado
+  - [x] `/shopping` e `/shopping/[id]`: quick add fixo, contador `7 de 12`, grupo "no carrinho", chips-filtro
+  - [x] `/shopping?status=archived` e "Nova lista"
+  - [x] estados vazio/carregando/erro; layout conferido a 375px e 1280px
+  - [x] httptest por endpoint (feliz + falha), isolamento entre casas, dois membros
+  - [x] `make check` verde e `make build` ok
+  - [ ] merge na `main` + push
+  - [ ] passada visual em browser real (estrutura conferida; só falta olhar)
 
 - [x] **Password change and recovery** · branch `feat/password` · done 2026-11-30
   - [x] trocar a própria senha em Ajustes (encerra as outras sessões)

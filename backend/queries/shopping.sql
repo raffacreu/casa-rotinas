@@ -46,13 +46,17 @@ SELECT count(*) FROM shopping_items
 WHERE household_id = sqlc.arg(household_id) AND list_id = sqlc.arg(list_id);
 
 -- name: CreateShoppingItem :one
-INSERT INTO shopping_items (id, household_id, list_id, name, quantity, category, position, created_by)
+INSERT INTO shopping_items (
+    id, household_id, list_id, name, quantity, quantity_value, unit, category, position, created_by
+)
 VALUES (
     sqlc.arg(id),
     sqlc.arg(household_id),
     sqlc.arg(list_id),
     sqlc.arg(name),
     sqlc.narg(quantity),
+    sqlc.narg(quantity_value),
+    sqlc.narg(unit),
     sqlc.narg(category),
     (
         SELECT COALESCE(max(position) + 1, 0)
@@ -70,6 +74,8 @@ SELECT i.id,
        i.list_id,
        i.name,
        i.quantity,
+       i.quantity_value,
+       i.unit,
        i.category,
        i.position,
        i.checked_by,
@@ -91,6 +97,8 @@ SELECT i.id,
        i.list_id,
        i.name,
        i.quantity,
+       i.quantity_value,
+       i.unit,
        i.category,
        i.position,
        i.checked_by,
@@ -106,11 +114,32 @@ WHERE i.household_id = sqlc.arg(household_id) AND i.id = sqlc.arg(id);
 
 -- name: UpdateShoppingItem :execrows
 UPDATE shopping_items
-SET name     = sqlc.arg(name),
-    quantity = sqlc.narg(quantity),
-    category = sqlc.narg(category),
-    position = sqlc.arg(position)
+SET name           = sqlc.arg(name),
+    quantity       = sqlc.narg(quantity),
+    quantity_value = sqlc.narg(quantity_value),
+    unit           = sqlc.narg(unit),
+    category       = sqlc.narg(category),
+    position       = sqlc.arg(position)
 WHERE household_id = sqlc.arg(household_id) AND id = sqlc.arg(id);
+
+-- name: ListCheckedShoppingItems :many
+SELECT id, name, quantity_value, unit, category
+FROM shopping_items
+WHERE household_id = sqlc.arg(household_id)
+  AND list_id = sqlc.arg(list_id)
+  AND checked_at IS NOT NULL
+ORDER BY position, created_at;
+
+-- Used by "acabou" so the same product is not added twice to the open list.
+-- name: FindUncheckedShoppingItemByName :one
+SELECT id
+FROM shopping_items
+WHERE household_id = sqlc.arg(household_id)
+  AND list_id = sqlc.arg(list_id)
+  AND checked_at IS NULL
+  AND lower(btrim(name)) = lower(btrim(sqlc.arg(name)))
+ORDER BY created_at
+LIMIT 1;
 
 -- name: DeleteShoppingItem :execrows
 DELETE FROM shopping_items

@@ -81,7 +81,9 @@ func (q *Queries) CountShoppingItems(ctx context.Context, arg CountShoppingItems
 }
 
 const createShoppingItem = `-- name: CreateShoppingItem :one
-INSERT INTO shopping_items (id, household_id, list_id, name, quantity, category, position, created_by)
+INSERT INTO shopping_items (
+    id, household_id, list_id, name, quantity, quantity_value, unit, category, position, created_by
+)
 VALUES (
     $1,
     $2,
@@ -89,24 +91,28 @@ VALUES (
     $4,
     $5,
     $6,
+    $7,
+    $8,
     (
         SELECT COALESCE(max(position) + 1, 0)
         FROM shopping_items
         WHERE list_id = $3 AND household_id = $2
     ),
-    $7
+    $9
 )
 RETURNING id
 `
 
 type CreateShoppingItemParams struct {
-	ID          uuid.UUID `json:"id"`
-	HouseholdID uuid.UUID `json:"household_id"`
-	ListID      uuid.UUID `json:"list_id"`
-	Name        string    `json:"name"`
-	Quantity    *string   `json:"quantity"`
-	Category    *string   `json:"category"`
-	CreatedBy   uuid.UUID `json:"created_by"`
+	ID            uuid.UUID `json:"id"`
+	HouseholdID   uuid.UUID `json:"household_id"`
+	ListID        uuid.UUID `json:"list_id"`
+	Name          string    `json:"name"`
+	Quantity      *string   `json:"quantity"`
+	QuantityValue *float64  `json:"quantity_value"`
+	Unit          *string   `json:"unit"`
+	Category      *string   `json:"category"`
+	CreatedBy     uuid.UUID `json:"created_by"`
 }
 
 func (q *Queries) CreateShoppingItem(ctx context.Context, arg CreateShoppingItemParams) (uuid.UUID, error) {
@@ -116,6 +122,8 @@ func (q *Queries) CreateShoppingItem(ctx context.Context, arg CreateShoppingItem
 		arg.ListID,
 		arg.Name,
 		arg.Quantity,
+		arg.QuantityValue,
+		arg.Unit,
 		arg.Category,
 		arg.CreatedBy,
 	)
@@ -193,12 +201,39 @@ func (q *Queries) DeleteShoppingList(ctx context.Context, arg DeleteShoppingList
 	return result.RowsAffected(), nil
 }
 
+const findUncheckedShoppingItemByName = `-- name: FindUncheckedShoppingItemByName :one
+SELECT id
+FROM shopping_items
+WHERE household_id = $1
+  AND list_id = $2
+  AND checked_at IS NULL
+  AND lower(btrim(name)) = lower(btrim($3))
+ORDER BY created_at
+LIMIT 1
+`
+
+type FindUncheckedShoppingItemByNameParams struct {
+	HouseholdID uuid.UUID `json:"household_id"`
+	ListID      uuid.UUID `json:"list_id"`
+	Name        string    `json:"name"`
+}
+
+// Used by "acabou" so the same product is not added twice to the open list.
+func (q *Queries) FindUncheckedShoppingItemByName(ctx context.Context, arg FindUncheckedShoppingItemByNameParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, findUncheckedShoppingItemByName, arg.HouseholdID, arg.ListID, arg.Name)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getShoppingItem = `-- name: GetShoppingItem :one
 SELECT i.id,
        i.household_id,
        i.list_id,
        i.name,
        i.quantity,
+       i.quantity_value,
+       i.unit,
        i.category,
        i.position,
        i.checked_by,
@@ -224,6 +259,8 @@ type GetShoppingItemRow struct {
 	ListID        uuid.UUID  `json:"list_id"`
 	Name          string     `json:"name"`
 	Quantity      *string    `json:"quantity"`
+	QuantityValue *float64   `json:"quantity_value"`
+	Unit          *string    `json:"unit"`
 	Category      *string    `json:"category"`
 	Position      int32      `json:"position"`
 	CheckedBy     *uuid.UUID `json:"checked_by"`
@@ -243,6 +280,8 @@ func (q *Queries) GetShoppingItem(ctx context.Context, arg GetShoppingItemParams
 		&i.ListID,
 		&i.Name,
 		&i.Quantity,
+		&i.QuantityValue,
+		&i.Unit,
 		&i.Category,
 		&i.Position,
 		&i.CheckedBy,
@@ -304,12 +343,62 @@ func (q *Queries) GetShoppingListStats(ctx context.Context, arg GetShoppingListS
 	return i, err
 }
 
+const listCheckedShoppingItems = `-- name: ListCheckedShoppingItems :many
+SELECT id, name, quantity_value, unit, category
+FROM shopping_items
+WHERE household_id = $1
+  AND list_id = $2
+  AND checked_at IS NOT NULL
+ORDER BY position, created_at
+`
+
+type ListCheckedShoppingItemsParams struct {
+	HouseholdID uuid.UUID `json:"household_id"`
+	ListID      uuid.UUID `json:"list_id"`
+}
+
+type ListCheckedShoppingItemsRow struct {
+	ID            uuid.UUID `json:"id"`
+	Name          string    `json:"name"`
+	QuantityValue *float64  `json:"quantity_value"`
+	Unit          *string   `json:"unit"`
+	Category      *string   `json:"category"`
+}
+
+func (q *Queries) ListCheckedShoppingItems(ctx context.Context, arg ListCheckedShoppingItemsParams) ([]ListCheckedShoppingItemsRow, error) {
+	rows, err := q.db.Query(ctx, listCheckedShoppingItems, arg.HouseholdID, arg.ListID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCheckedShoppingItemsRow
+	for rows.Next() {
+		var i ListCheckedShoppingItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.QuantityValue,
+			&i.Unit,
+			&i.Category,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listShoppingItems = `-- name: ListShoppingItems :many
 SELECT i.id,
        i.household_id,
        i.list_id,
        i.name,
        i.quantity,
+       i.quantity_value,
+       i.unit,
        i.category,
        i.position,
        i.checked_by,
@@ -337,6 +426,8 @@ type ListShoppingItemsRow struct {
 	ListID        uuid.UUID  `json:"list_id"`
 	Name          string     `json:"name"`
 	Quantity      *string    `json:"quantity"`
+	QuantityValue *float64   `json:"quantity_value"`
+	Unit          *string    `json:"unit"`
 	Category      *string    `json:"category"`
 	Position      int32      `json:"position"`
 	CheckedBy     *uuid.UUID `json:"checked_by"`
@@ -363,6 +454,8 @@ func (q *Queries) ListShoppingItems(ctx context.Context, arg ListShoppingItemsPa
 			&i.ListID,
 			&i.Name,
 			&i.Quantity,
+			&i.QuantityValue,
+			&i.Unit,
 			&i.Category,
 			&i.Position,
 			&i.CheckedBy,
@@ -469,26 +562,32 @@ func (q *Queries) UncheckShoppingItem(ctx context.Context, arg UncheckShoppingIt
 
 const updateShoppingItem = `-- name: UpdateShoppingItem :execrows
 UPDATE shopping_items
-SET name     = $1,
-    quantity = $2,
-    category = $3,
-    position = $4
-WHERE household_id = $5 AND id = $6
+SET name           = $1,
+    quantity       = $2,
+    quantity_value = $3,
+    unit           = $4,
+    category       = $5,
+    position       = $6
+WHERE household_id = $7 AND id = $8
 `
 
 type UpdateShoppingItemParams struct {
-	Name        string    `json:"name"`
-	Quantity    *string   `json:"quantity"`
-	Category    *string   `json:"category"`
-	Position    int32     `json:"position"`
-	HouseholdID uuid.UUID `json:"household_id"`
-	ID          uuid.UUID `json:"id"`
+	Name          string    `json:"name"`
+	Quantity      *string   `json:"quantity"`
+	QuantityValue *float64  `json:"quantity_value"`
+	Unit          *string   `json:"unit"`
+	Category      *string   `json:"category"`
+	Position      int32     `json:"position"`
+	HouseholdID   uuid.UUID `json:"household_id"`
+	ID            uuid.UUID `json:"id"`
 }
 
 func (q *Queries) UpdateShoppingItem(ctx context.Context, arg UpdateShoppingItemParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateShoppingItem,
 		arg.Name,
 		arg.Quantity,
+		arg.QuantityValue,
+		arg.Unit,
 		arg.Category,
 		arg.Position,
 		arg.HouseholdID,

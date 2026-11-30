@@ -1,0 +1,85 @@
+// Package server assembles the HTTP router from its dependencies.
+package server
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/kraven_pedra/casa-rotinas/internal/auth"
+	"github.com/kraven_pedra/casa-rotinas/internal/db"
+	"github.com/kraven_pedra/casa-rotinas/internal/household"
+	"github.com/kraven_pedra/casa-rotinas/internal/httpx"
+	"github.com/kraven_pedra/casa-rotinas/internal/webui"
+)
+
+// Deps is everything the router needs, so tests can build one without env vars.
+type Deps struct {
+	Pool          *pgxpool.Pool
+	Log           *slog.Logger
+	BaseURL       string
+	InviteTTL     time.Duration
+	SecureCookies bool
+}
+
+// New returns the fully wired handler, middleware included.
+func New(d Deps) http.Handler {
+	q := db.New(d.Pool)
+
+	authService := auth.NewService(d.Pool, d.BaseURL, d.InviteTTL)
+	authHandler := auth.NewHandler(authService, d.Log, d.SecureCookies)
+	householdHandler := household.NewHandler(q, d.Log)
+
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /api/v1/health", health(d.Pool, d.Log))
+
+	mux.HandleFunc("POST /api/v1/setup", authHandler.Setup)
+	mux.HandleFunc("GET /api/v1/setup", authHandler.SetupStatus)
+	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)
+	mux.HandleFunc("POST /api/v1/auth/logout", authHandler.Logout)
+	mux.Handle("GET /api/v1/me", authHandler.Require(http.HandlerFunc(authHandler.Me)))
+
+	mux.Handle("GET /api/v1/household", authHandler.Require(http.HandlerFunc(householdHandler.Get)))
+	mux.Handle("PATCH /api/v1/household", authHandler.Require(http.HandlerFunc(householdHandler.Update)))
+
+	mux.Handle("POST /api/v1/invitations", authHandler.Require(http.HandlerFunc(authHandler.CreateInvitation)))
+	mux.HandleFunc("GET /api/v1/invitations/{token}", authHandler.PreviewInvitation)
+	mux.HandleFunc("POST /api/v1/invitations/{token}/accept", authHandler.AcceptInvitation)
+
+	// Unknown API paths must never fall through to the SPA shell.
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteProblem(w, r, http.StatusNotFound, "endpoint desconhecido")
+	})
+
+	mux.Handle("/", webui.Handler())
+
+	return httpx.Chain(mux,
+		httpx.Recover(d.Log),
+		httpx.RequestID,
+		httpx.Logger(d.Log),
+		httpx.SecurityHeaders,
+		httpx.CSRF,
+	)
+}
+
+func health(pool *pgxpool.Pool, log *slog.Logger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+
+		if err := pool.Ping(ctx); err != nil {
+			log.Error("health check failed", slog.String("error", err.Error()))
+			httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]string{
+				"status": "degraded",
+				"db":     "unreachable",
+			})
+			return
+		}
+
+		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "db": "ok"})
+	}
+}

@@ -17,14 +17,15 @@ const completeOccurrence = `-- name: CompleteOccurrence :one
 UPDATE task_occurrences
 SET status       = 'done',
     completed_by = $1,
-    completed_at = now(),
-    note         = $2
-WHERE household_id = $3 AND id = $4
+    completed_at = $2,
+    note         = $3
+WHERE household_id = $4 AND id = $5
 RETURNING id, household_id, task_id, due_on, status, completed_by, completed_at, note, created_at
 `
 
 type CompleteOccurrenceParams struct {
 	CompletedBy *uuid.UUID `json:"completed_by"`
+	CompletedAt *time.Time `json:"completed_at"`
 	Note        string     `json:"note"`
 	HouseholdID uuid.UUID  `json:"household_id"`
 	ID          uuid.UUID  `json:"id"`
@@ -33,6 +34,7 @@ type CompleteOccurrenceParams struct {
 func (q *Queries) CompleteOccurrence(ctx context.Context, arg CompleteOccurrenceParams) (TaskOccurrence, error) {
 	row := q.db.QueryRow(ctx, completeOccurrence,
 		arg.CompletedBy,
+		arg.CompletedAt,
 		arg.Note,
 		arg.HouseholdID,
 		arg.ID,
@@ -164,14 +166,16 @@ WHERE o.household_id = $1
   AND o.due_on >= $2
   AND o.due_on <= $3
   AND o.status = COALESCE($4, o.status)
+  AND ($5::uuid IS NULL OR o.task_id = $5::uuid)
 ORDER BY o.due_on, t.title
 `
 
 type ListOccurrencesParams struct {
-	HouseholdID uuid.UUID `json:"household_id"`
-	FromDueOn   time.Time `json:"from_due_on"`
-	ToDueOn     time.Time `json:"to_due_on"`
-	Status      *string   `json:"status"`
+	HouseholdID uuid.UUID  `json:"household_id"`
+	FromDueOn   time.Time  `json:"from_due_on"`
+	ToDueOn     time.Time  `json:"to_due_on"`
+	Status      *string    `json:"status"`
+	TaskID      *uuid.UUID `json:"task_id"`
 }
 
 type ListOccurrencesRow struct {
@@ -192,12 +196,15 @@ type ListOccurrencesRow struct {
 	CompletedByName *string     `json:"completed_by_name"`
 }
 
+// One query serves the Today buckets, the general listing and a task's history;
+// task_id, status and the date range are all optional filters.
 func (q *Queries) ListOccurrences(ctx context.Context, arg ListOccurrencesParams) ([]ListOccurrencesRow, error) {
 	rows, err := q.db.Query(ctx, listOccurrences,
 		arg.HouseholdID,
 		arg.FromDueOn,
 		arg.ToDueOn,
 		arg.Status,
+		arg.TaskID,
 	)
 	if err != nil {
 		return nil, err
@@ -220,76 +227,6 @@ func (q *Queries) ListOccurrences(ctx context.Context, arg ListOccurrencesParams
 			&i.SubjectName,
 			&i.AssigneeID,
 			&i.AssigneeName,
-			&i.CompletedByID,
-			&i.CompletedByName,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listOccurrencesByTask = `-- name: ListOccurrencesByTask :many
-SELECT o.id,
-       o.task_id,
-       o.due_on,
-       o.status,
-       o.completed_at,
-       o.note,
-       c.id           AS completed_by_id,
-       c.display_name AS completed_by_name
-FROM task_occurrences o
-LEFT JOIN users c ON c.id = o.completed_by
-WHERE o.household_id = $1
-  AND o.task_id = $2
-  AND o.due_on >= $3
-  AND o.due_on <= $4
-ORDER BY o.due_on DESC
-`
-
-type ListOccurrencesByTaskParams struct {
-	HouseholdID uuid.UUID `json:"household_id"`
-	TaskID      uuid.UUID `json:"task_id"`
-	FromDueOn   time.Time `json:"from_due_on"`
-	ToDueOn     time.Time `json:"to_due_on"`
-}
-
-type ListOccurrencesByTaskRow struct {
-	ID              uuid.UUID  `json:"id"`
-	TaskID          uuid.UUID  `json:"task_id"`
-	DueOn           time.Time  `json:"due_on"`
-	Status          string     `json:"status"`
-	CompletedAt     *time.Time `json:"completed_at"`
-	Note            string     `json:"note"`
-	CompletedByID   *uuid.UUID `json:"completed_by_id"`
-	CompletedByName *string    `json:"completed_by_name"`
-}
-
-func (q *Queries) ListOccurrencesByTask(ctx context.Context, arg ListOccurrencesByTaskParams) ([]ListOccurrencesByTaskRow, error) {
-	rows, err := q.db.Query(ctx, listOccurrencesByTask,
-		arg.HouseholdID,
-		arg.TaskID,
-		arg.FromDueOn,
-		arg.ToDueOn,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListOccurrencesByTaskRow
-	for rows.Next() {
-		var i ListOccurrencesByTaskRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.TaskID,
-			&i.DueOn,
-			&i.Status,
-			&i.CompletedAt,
-			&i.Note,
 			&i.CompletedByID,
 			&i.CompletedByName,
 		); err != nil {
@@ -339,14 +276,15 @@ const skipOccurrence = `-- name: SkipOccurrence :one
 UPDATE task_occurrences
 SET status       = 'skipped',
     completed_by = $1,
-    completed_at = now(),
-    note         = $2
-WHERE household_id = $3 AND id = $4
+    completed_at = $2,
+    note         = $3
+WHERE household_id = $4 AND id = $5
 RETURNING id, household_id, task_id, due_on, status, completed_by, completed_at, note, created_at
 `
 
 type SkipOccurrenceParams struct {
 	CompletedBy *uuid.UUID `json:"completed_by"`
+	CompletedAt *time.Time `json:"completed_at"`
 	Note        string     `json:"note"`
 	HouseholdID uuid.UUID  `json:"household_id"`
 	ID          uuid.UUID  `json:"id"`
@@ -355,6 +293,7 @@ type SkipOccurrenceParams struct {
 func (q *Queries) SkipOccurrence(ctx context.Context, arg SkipOccurrenceParams) (TaskOccurrence, error) {
 	row := q.db.QueryRow(ctx, skipOccurrence,
 		arg.CompletedBy,
+		arg.CompletedAt,
 		arg.Note,
 		arg.HouseholdID,
 		arg.ID,

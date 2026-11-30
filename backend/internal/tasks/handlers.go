@@ -515,7 +515,7 @@ func taskViewFrom(t db.Task, subjectName, assigneeName *string) taskView {
 		Category:  t.Category,
 		Rrule:     t.Rrule,
 		Dtstart:   t.Dtstart.Format(time.DateOnly),
-		DueTime:   dueTimeString(t.DueTime),
+		DueTime:   DueTimeString(t.DueTime),
 		Active:    t.Active,
 		CreatedBy: t.CreatedBy.String(),
 		CreatedAt: t.CreatedAt.UTC().Format(time.RFC3339),
@@ -529,8 +529,8 @@ func taskViewFrom(t db.Task, subjectName, assigneeName *string) taskView {
 	return view
 }
 
-// dueTimeString renders a time-of-day column as "HH:MM".
-func dueTimeString(t pgtype.Time) *string {
+// DueTimeString renders a time-of-day column as "HH:MM".
+func DueTimeString(t pgtype.Time) *string {
 	if !t.Valid {
 		return nil
 	}

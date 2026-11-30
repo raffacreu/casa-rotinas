@@ -16,6 +16,7 @@ import (
 	"github.com/kraven_pedra/casa-rotinas/internal/config"
 	"github.com/kraven_pedra/casa-rotinas/internal/database"
 	"github.com/kraven_pedra/casa-rotinas/internal/db"
+	"github.com/kraven_pedra/casa-rotinas/internal/occurrences"
 	"github.com/kraven_pedra/casa-rotinas/internal/server"
 )
 
@@ -49,6 +50,16 @@ func run() error {
 	defer pool.Close()
 
 	go purgeExpiredSessions(ctx, pool, log)
+
+	// Occurrences must exist before the first request, so a fresh boot shows the
+	// right Today screen; the ticker keeps them materialized afterwards.
+	generator := occurrences.NewGenerator(pool, log, nil)
+	bootCtx, cancelBoot := context.WithTimeout(ctx, 30*time.Second)
+	if err := generator.Run(bootCtx); err != nil {
+		log.Warn("initial occurrence generation failed", slog.String("error", err.Error()))
+	}
+	cancelBoot()
+	go runOccurrenceJob(ctx, generator, log)
 
 	handler := server.New(server.Deps{
 		Pool:          pool,
@@ -92,6 +103,22 @@ func run() error {
 	}
 	log.Info("stopped")
 	return nil
+}
+
+func runOccurrenceJob(ctx context.Context, generator *occurrences.Generator, log *slog.Logger) {
+	ticker := time.NewTicker(6 * time.Hour)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := generator.Run(ctx); err != nil {
+				log.Warn("occurrence generation failed", slog.String("error", err.Error()))
+			}
+		}
+	}
 }
 
 func purgeExpiredSessions(ctx context.Context, pool *pgxpool.Pool, log *slog.Logger) {

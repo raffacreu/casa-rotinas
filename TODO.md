@@ -22,9 +22,9 @@ authoritative checklist lives in the matching brief under `docs/milestones/`.
   - [x] migration `0002_tasks`: `subjects` (schema only), `tasks`, `task_occurrences` + indexes
   - [x] RRULE parse/validate/expand in Go (reject sub-daily and exploding rules)
   - [x] occurrence materialization job (generator + `SyncTask`; idempotent, concurrency-safe)
-  - [ ] generator wired on boot + every 6h in `main.go`
+  - [x] generator wired on boot + every 6h in `main.go`
   - [x] task CRUD endpoints
-  - [ ] occurrence endpoints + `complete` / `skip` / `reopen`
+  - [x] occurrence endpoints + `complete` / `skip` / `reopen`
   - [ ] `web/src/lib/rrule.ts` build + `humanize` in pt-BR, unit-tested
   - [ ] `web/src/lib/dates.ts` calendar helpers (R13)
   - [ ] `RecurrenceBuilder.svelte` in the task form

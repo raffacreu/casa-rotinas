@@ -86,13 +86,13 @@ func (f fixture) createTask(t *testing.T, title string, rrule *string, dtstart t
 	return task
 }
 
-func (f fixture) occurrences(t *testing.T, taskID uuid.UUID) []db.ListOccurrencesByTaskRow {
+func (f fixture) occurrences(t *testing.T, taskID uuid.UUID) []db.ListOccurrencesRow {
 	t.Helper()
-	rows, err := f.q.ListOccurrencesByTask(context.Background(), db.ListOccurrencesByTaskParams{
+	rows, err := f.q.ListOccurrences(context.Background(), db.ListOccurrencesParams{
 		HouseholdID: f.hh.ID,
-		TaskID:      taskID,
 		FromDueOn:   time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC),
 		ToDueOn:     time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC),
+		TaskID:      &taskID,
 	})
 	if err != nil {
 		t.Fatalf("list occurrences: %v", err)

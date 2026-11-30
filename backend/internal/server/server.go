@@ -43,6 +43,7 @@ func New(d Deps) http.Handler {
 	householdHandler := household.NewHandler(q, d.Log)
 	occurrenceGenerator := occurrences.NewGenerator(d.Pool, d.Log, now)
 	taskHandler := tasks.NewHandler(q, occurrenceGenerator, d.Log, now)
+	occurrenceHandler := occurrences.NewHandler(q, d.Log, now)
 
 	mux := http.NewServeMux()
 
@@ -66,6 +67,12 @@ func New(d Deps) http.Handler {
 	mux.Handle("GET /api/v1/tasks/{id}", authHandler.Require(http.HandlerFunc(taskHandler.Get)))
 	mux.Handle("PATCH /api/v1/tasks/{id}", authHandler.Require(http.HandlerFunc(taskHandler.Update)))
 	mux.Handle("DELETE /api/v1/tasks/{id}", authHandler.Require(http.HandlerFunc(taskHandler.Delete)))
+
+	mux.Handle("GET /api/v1/tasks/{id}/occurrences", authHandler.Require(http.HandlerFunc(occurrenceHandler.ListByTask)))
+	mux.Handle("GET /api/v1/occurrences", authHandler.Require(http.HandlerFunc(occurrenceHandler.List)))
+	mux.Handle("POST /api/v1/occurrences/{id}/complete", authHandler.Require(http.HandlerFunc(occurrenceHandler.Complete)))
+	mux.Handle("POST /api/v1/occurrences/{id}/skip", authHandler.Require(http.HandlerFunc(occurrenceHandler.Skip)))
+	mux.Handle("POST /api/v1/occurrences/{id}/reopen", authHandler.Require(http.HandlerFunc(occurrenceHandler.Reopen)))
 
 	// Unknown API paths must never fall through to the SPA shell.
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

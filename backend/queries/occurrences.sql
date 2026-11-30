@@ -14,6 +14,8 @@ WHERE household_id = sqlc.arg(household_id)
   AND status = 'pending'
   AND due_on >= sqlc.arg(from_due_on);
 
+-- One query serves the Today buckets, the general listing and a task's history;
+-- task_id, status and the date range are all optional filters.
 -- name: ListOccurrences :many
 SELECT o.id,
        o.task_id,
@@ -39,24 +41,8 @@ WHERE o.household_id = sqlc.arg(household_id)
   AND o.due_on >= sqlc.arg(from_due_on)
   AND o.due_on <= sqlc.arg(to_due_on)
   AND o.status = COALESCE(sqlc.narg(status), o.status)
+  AND (sqlc.narg(task_id)::uuid IS NULL OR o.task_id = sqlc.narg(task_id)::uuid)
 ORDER BY o.due_on, t.title;
-
--- name: ListOccurrencesByTask :many
-SELECT o.id,
-       o.task_id,
-       o.due_on,
-       o.status,
-       o.completed_at,
-       o.note,
-       c.id           AS completed_by_id,
-       c.display_name AS completed_by_name
-FROM task_occurrences o
-LEFT JOIN users c ON c.id = o.completed_by
-WHERE o.household_id = sqlc.arg(household_id)
-  AND o.task_id = sqlc.arg(task_id)
-  AND o.due_on >= sqlc.arg(from_due_on)
-  AND o.due_on <= sqlc.arg(to_due_on)
-ORDER BY o.due_on DESC;
 
 -- name: GetOccurrence :one
 SELECT * FROM task_occurrences
@@ -66,7 +52,7 @@ WHERE household_id = sqlc.arg(household_id) AND id = sqlc.arg(id);
 UPDATE task_occurrences
 SET status       = 'done',
     completed_by = sqlc.arg(completed_by),
-    completed_at = now(),
+    completed_at = sqlc.arg(completed_at),
     note         = sqlc.arg(note)
 WHERE household_id = sqlc.arg(household_id) AND id = sqlc.arg(id)
 RETURNING *;
@@ -75,7 +61,7 @@ RETURNING *;
 UPDATE task_occurrences
 SET status       = 'skipped',
     completed_by = sqlc.arg(completed_by),
-    completed_at = now(),
+    completed_at = sqlc.arg(completed_at),
     note         = sqlc.arg(note)
 WHERE household_id = sqlc.arg(household_id) AND id = sqlc.arg(id)
 RETURNING *;

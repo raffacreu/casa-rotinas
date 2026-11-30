@@ -48,7 +48,7 @@ _Nada em andamento. Próximo: M2.5 (estoque)._
   - [x] estados vazio/carregando/erro; layout conferido a 375px e 1280px
   - [x] httptest por endpoint (feliz + falha), isolamento entre casas, dois membros
   - [x] `make check` verde e `make build` ok
-  - [ ] merge na `main` + push
+  - [x] merge na `main` + push
   - [ ] passada visual em browser real (estrutura conferida; só falta olhar)
 
 - [x] **Password change and recovery** · branch `feat/password` · done 2026-11-30

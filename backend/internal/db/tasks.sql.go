@@ -82,7 +82,7 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (Task, e
 
 const deactivateTask = `-- name: DeactivateTask :execrows
 UPDATE tasks SET active = false
-WHERE household_id = $1 AND id = $2 AND active
+WHERE household_id = $1 AND id = $2
 `
 
 type DeactivateTaskParams struct {
@@ -100,8 +100,13 @@ func (q *Queries) DeactivateTask(ctx context.Context, arg DeactivateTaskParams) 
 }
 
 const getTask = `-- name: GetTask :one
-SELECT id, household_id, title, notes, category, assignee_id, subject_id, rrule, dtstart, due_time, active, created_by, created_at FROM tasks
-WHERE household_id = $1 AND id = $2
+SELECT t.id, t.household_id, t.title, t.notes, t.category, t.assignee_id, t.subject_id, t.rrule, t.dtstart, t.due_time, t.active, t.created_by, t.created_at,
+       s.name         AS subject_name,
+       a.display_name AS assignee_name
+FROM tasks t
+LEFT JOIN subjects s ON s.id = t.subject_id
+LEFT JOIN users a ON a.id = t.assignee_id
+WHERE t.household_id = $1 AND t.id = $2
 `
 
 type GetTaskParams struct {
@@ -109,23 +114,31 @@ type GetTaskParams struct {
 	ID          uuid.UUID `json:"id"`
 }
 
-func (q *Queries) GetTask(ctx context.Context, arg GetTaskParams) (Task, error) {
+type GetTaskRow struct {
+	Task         Task    `json:"task"`
+	SubjectName  *string `json:"subject_name"`
+	AssigneeName *string `json:"assignee_name"`
+}
+
+func (q *Queries) GetTask(ctx context.Context, arg GetTaskParams) (GetTaskRow, error) {
 	row := q.db.QueryRow(ctx, getTask, arg.HouseholdID, arg.ID)
-	var i Task
+	var i GetTaskRow
 	err := row.Scan(
-		&i.ID,
-		&i.HouseholdID,
-		&i.Title,
-		&i.Notes,
-		&i.Category,
-		&i.AssigneeID,
-		&i.SubjectID,
-		&i.Rrule,
-		&i.Dtstart,
-		&i.DueTime,
-		&i.Active,
-		&i.CreatedBy,
-		&i.CreatedAt,
+		&i.Task.ID,
+		&i.Task.HouseholdID,
+		&i.Task.Title,
+		&i.Task.Notes,
+		&i.Task.Category,
+		&i.Task.AssigneeID,
+		&i.Task.SubjectID,
+		&i.Task.Rrule,
+		&i.Task.Dtstart,
+		&i.Task.DueTime,
+		&i.Task.Active,
+		&i.Task.CreatedBy,
+		&i.Task.CreatedAt,
+		&i.SubjectName,
+		&i.AssigneeName,
 	)
 	return i, err
 }
@@ -221,21 +234,9 @@ type ListTasksParams struct {
 }
 
 type ListTasksRow struct {
-	ID           uuid.UUID   `json:"id"`
-	HouseholdID  uuid.UUID   `json:"household_id"`
-	Title        string      `json:"title"`
-	Notes        string      `json:"notes"`
-	Category     string      `json:"category"`
-	AssigneeID   *uuid.UUID  `json:"assignee_id"`
-	SubjectID    *uuid.UUID  `json:"subject_id"`
-	Rrule        *string     `json:"rrule"`
-	Dtstart      time.Time   `json:"dtstart"`
-	DueTime      pgtype.Time `json:"due_time"`
-	Active       bool        `json:"active"`
-	CreatedBy    uuid.UUID   `json:"created_by"`
-	CreatedAt    time.Time   `json:"created_at"`
-	SubjectName  *string     `json:"subject_name"`
-	AssigneeName *string     `json:"assignee_name"`
+	Task         Task    `json:"task"`
+	SubjectName  *string `json:"subject_name"`
+	AssigneeName *string `json:"assignee_name"`
 }
 
 func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]ListTasksRow, error) {
@@ -253,19 +254,19 @@ func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]ListTas
 	for rows.Next() {
 		var i ListTasksRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.HouseholdID,
-			&i.Title,
-			&i.Notes,
-			&i.Category,
-			&i.AssigneeID,
-			&i.SubjectID,
-			&i.Rrule,
-			&i.Dtstart,
-			&i.DueTime,
-			&i.Active,
-			&i.CreatedBy,
-			&i.CreatedAt,
+			&i.Task.ID,
+			&i.Task.HouseholdID,
+			&i.Task.Title,
+			&i.Task.Notes,
+			&i.Task.Category,
+			&i.Task.AssigneeID,
+			&i.Task.SubjectID,
+			&i.Task.Rrule,
+			&i.Task.Dtstart,
+			&i.Task.DueTime,
+			&i.Task.Active,
+			&i.Task.CreatedBy,
+			&i.Task.CreatedAt,
 			&i.SubjectName,
 			&i.AssigneeName,
 		); err != nil {
@@ -279,7 +280,7 @@ func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]ListTas
 	return items, nil
 }
 
-const updateTask = `-- name: UpdateTask :one
+const updateTask = `-- name: UpdateTask :execrows
 UPDATE tasks
 SET title       = $1,
     notes       = $2,
@@ -290,7 +291,6 @@ SET title       = $1,
     dtstart     = $7,
     due_time    = $8
 WHERE household_id = $9 AND id = $10
-RETURNING id, household_id, title, notes, category, assignee_id, subject_id, rrule, dtstart, due_time, active, created_by, created_at
 `
 
 type UpdateTaskParams struct {
@@ -306,8 +306,8 @@ type UpdateTaskParams struct {
 	ID          uuid.UUID   `json:"id"`
 }
 
-func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (Task, error) {
-	row := q.db.QueryRow(ctx, updateTask,
+func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateTask,
 		arg.Title,
 		arg.Notes,
 		arg.Category,
@@ -319,21 +319,8 @@ func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (Task, e
 		arg.HouseholdID,
 		arg.ID,
 	)
-	var i Task
-	err := row.Scan(
-		&i.ID,
-		&i.HouseholdID,
-		&i.Title,
-		&i.Notes,
-		&i.Category,
-		&i.AssigneeID,
-		&i.SubjectID,
-		&i.Rrule,
-		&i.Dtstart,
-		&i.DueTime,
-		&i.Active,
-		&i.CreatedBy,
-		&i.CreatedAt,
-	)
-	return i, err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

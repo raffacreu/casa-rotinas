@@ -18,11 +18,16 @@ VALUES (
 RETURNING *;
 
 -- name: GetTask :one
-SELECT * FROM tasks
-WHERE household_id = sqlc.arg(household_id) AND id = sqlc.arg(id);
+SELECT sqlc.embed(t),
+       s.name         AS subject_name,
+       a.display_name AS assignee_name
+FROM tasks t
+LEFT JOIN subjects s ON s.id = t.subject_id
+LEFT JOIN users a ON a.id = t.assignee_id
+WHERE t.household_id = sqlc.arg(household_id) AND t.id = sqlc.arg(id);
 
 -- name: ListTasks :many
-SELECT t.*,
+SELECT sqlc.embed(t),
        s.name         AS subject_name,
        a.display_name AS assignee_name
 FROM tasks t
@@ -34,7 +39,7 @@ WHERE t.household_id = sqlc.arg(household_id)
   AND (sqlc.narg(subject_id)::uuid IS NULL OR t.subject_id = sqlc.narg(subject_id)::uuid)
 ORDER BY t.category, t.title;
 
--- name: UpdateTask :one
+-- name: UpdateTask :execrows
 UPDATE tasks
 SET title       = sqlc.arg(title),
     notes       = sqlc.arg(notes),
@@ -44,13 +49,12 @@ SET title       = sqlc.arg(title),
     rrule       = sqlc.narg(rrule),
     dtstart     = sqlc.arg(dtstart),
     due_time    = sqlc.narg(due_time)
-WHERE household_id = sqlc.arg(household_id) AND id = sqlc.arg(id)
-RETURNING *;
+WHERE household_id = sqlc.arg(household_id) AND id = sqlc.arg(id);
 
 -- Deleting a task is a soft delete: occurrences are history (SPEC.md §7).
 -- name: DeactivateTask :execrows
 UPDATE tasks SET active = false
-WHERE household_id = sqlc.arg(household_id) AND id = sqlc.arg(id) AND active;
+WHERE household_id = sqlc.arg(household_id) AND id = sqlc.arg(id);
 
 -- name: ListActiveTasksForHousehold :many
 SELECT id, household_id, rrule, dtstart FROM tasks

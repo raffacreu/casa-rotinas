@@ -13,6 +13,8 @@ import (
 	"github.com/kraven_pedra/casa-rotinas/internal/db"
 	"github.com/kraven_pedra/casa-rotinas/internal/household"
 	"github.com/kraven_pedra/casa-rotinas/internal/httpx"
+	"github.com/kraven_pedra/casa-rotinas/internal/occurrences"
+	"github.com/kraven_pedra/casa-rotinas/internal/tasks"
 	"github.com/kraven_pedra/casa-rotinas/internal/webui"
 )
 
@@ -23,15 +25,24 @@ type Deps struct {
 	BaseURL       string
 	InviteTTL     time.Duration
 	SecureCookies bool
+	// Now is the clock used by task and occurrence handlers. Nil means time.Now.
+	Now func() time.Time
 }
 
 // New returns the fully wired handler, middleware included.
 func New(d Deps) http.Handler {
 	q := db.New(d.Pool)
 
+	now := d.Now
+	if now == nil {
+		now = time.Now
+	}
+
 	authService := auth.NewService(d.Pool, d.BaseURL, d.InviteTTL)
 	authHandler := auth.NewHandler(authService, d.Log, d.SecureCookies)
 	householdHandler := household.NewHandler(q, d.Log)
+	occurrenceGenerator := occurrences.NewGenerator(d.Pool, d.Log, now)
+	taskHandler := tasks.NewHandler(q, occurrenceGenerator, d.Log, now)
 
 	mux := http.NewServeMux()
 
@@ -49,6 +60,12 @@ func New(d Deps) http.Handler {
 	mux.Handle("POST /api/v1/invitations", authHandler.Require(http.HandlerFunc(authHandler.CreateInvitation)))
 	mux.HandleFunc("GET /api/v1/invitations/{token}", authHandler.PreviewInvitation)
 	mux.HandleFunc("POST /api/v1/invitations/{token}/accept", authHandler.AcceptInvitation)
+
+	mux.Handle("GET /api/v1/tasks", authHandler.Require(http.HandlerFunc(taskHandler.List)))
+	mux.Handle("POST /api/v1/tasks", authHandler.Require(http.HandlerFunc(taskHandler.Create)))
+	mux.Handle("GET /api/v1/tasks/{id}", authHandler.Require(http.HandlerFunc(taskHandler.Get)))
+	mux.Handle("PATCH /api/v1/tasks/{id}", authHandler.Require(http.HandlerFunc(taskHandler.Update)))
+	mux.Handle("DELETE /api/v1/tasks/{id}", authHandler.Require(http.HandlerFunc(taskHandler.Delete)))
 
 	// Unknown API paths must never fall through to the SPA shell.
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

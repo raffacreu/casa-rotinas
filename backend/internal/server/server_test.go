@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/kraven_pedra/casa-rotinas/internal/httpx"
 	"github.com/kraven_pedra/casa-rotinas/internal/server"
 	"github.com/kraven_pedra/casa-rotinas/internal/testutil"
@@ -59,16 +61,28 @@ type householdResponse struct {
 
 const baseURL = "http://localhost:8080"
 
-func newHandler(t *testing.T) http.Handler {
+// testClock keeps task and occurrence assertions deterministic. It is a Monday
+// in Sao Paulo.
+var testClock = time.Date(2026, 11, 30, 15, 0, 0, 0, time.UTC)
+
+func newHandlerWithPool(t *testing.T) (http.Handler, *pgxpool.Pool) {
 	t.Helper()
 	pool := testutil.Pool(t)
-	return server.New(server.Deps{
+	handler := server.New(server.Deps{
 		Pool:          pool,
 		Log:           slog.New(slog.NewTextHandler(io.Discard, nil)),
 		BaseURL:       baseURL,
 		InviteTTL:     time.Hour,
 		SecureCookies: false,
+		Now:           func() time.Time { return testClock },
 	})
+	return handler, pool
+}
+
+func newHandler(t *testing.T) http.Handler {
+	t.Helper()
+	handler, _ := newHandlerWithPool(t)
+	return handler
 }
 
 func call(t *testing.T, h http.Handler, method, path string, body any, cookie *http.Cookie, withCSRF bool) *httptest.ResponseRecorder {

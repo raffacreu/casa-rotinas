@@ -19,11 +19,14 @@ authoritative checklist lives in the matching brief under `docs/milestones/`.
 ## Next
 
 - [ ] **M1 — Tasks, recurrence and Today** · branch `feat/m1-tasks`
-  - [ ] migration `0002_tasks`: `subjects` (schema only), `tasks`, `task_occurrences` + indexes
-  - [ ] RRULE parse/validate/expand in Go (reject sub-daily and exploding rules)
-  - [ ] occurrence materialization job (boot, every 6h, on write; idempotent)
-  - [ ] task CRUD + `complete` / `skip` / `reopen`
+  - [x] migration `0002_tasks`: `subjects` (schema only), `tasks`, `task_occurrences` + indexes
+  - [x] RRULE parse/validate/expand in Go (reject sub-daily and exploding rules)
+  - [x] occurrence materialization job (generator + `SyncTask`; idempotent, concurrency-safe)
+  - [ ] generator wired on boot + every 6h in `main.go`
+  - [x] task CRUD endpoints
+  - [ ] occurrence endpoints + `complete` / `skip` / `reopen`
   - [ ] `web/src/lib/rrule.ts` build + `humanize` in pt-BR, unit-tested
+  - [ ] `web/src/lib/dates.ts` calendar helpers (R13)
   - [ ] `RecurrenceBuilder.svelte` in the task form
   - [ ] Today screen: Atrasadas / Hoje / Próximos 7 dias, optimistic complete
   - [ ] task list, task form, history

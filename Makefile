@@ -20,7 +20,9 @@ db: ## Start Postgres and wait until healthy
 	@echo "db: ready on localhost:5432"
 
 dev: db ## Run API (air) and web (vite) with hot reload
-	@trap 'kill 0' INT TERM EXIT; \
+	@test -f .env || { echo "missing .env; copy .env.example and fill it in"; exit 1; }
+	@set -a; . ./.env; set +a; \
+		trap 'kill 0' INT TERM EXIT; \
 		( cd backend && air -c .air.toml ) & \
 		( cd web && $(NPM) run dev ) & \
 		wait

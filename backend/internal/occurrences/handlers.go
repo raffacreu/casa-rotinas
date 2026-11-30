@@ -126,6 +126,8 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		pending := "pending"
 		params.FromDueOn = today.AddDate(-OverdueLookbackYears, 0, 0)
 		params.ToDueOn = today.AddDate(0, 0, -1)
+		// TODO(M3): a skipped maintenance occurrence must stay visible as overdue
+		// (SPEC.md §11). Today every skipped occurrence counts as handled.
 		params.Status = &pending
 	case "upcoming":
 		pending := "pending"

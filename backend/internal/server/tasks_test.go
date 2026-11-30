@@ -3,6 +3,7 @@ package server_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -388,5 +389,78 @@ func TestTasksRequireAuthentication(t *testing.T) {
 	for _, path := range []string{"/api/v1/tasks", "/api/v1/tasks/" + uuid.Must(uuid.NewV7()).String()} {
 		rec := call(t, h, http.MethodGet, path, nil, nil, true)
 		mustStatus(t, rec, http.StatusUnauthorized)
+	}
+}
+
+// joinHousehold invites a second member into the owner's household and returns
+// their session cookie.
+func joinHousehold(t *testing.T, h http.Handler, owner *http.Cookie, email, name string) *http.Cookie {
+	t.Helper()
+
+	created := call(t, h, http.MethodPost, "/api/v1/invitations",
+		map[string]string{"email": email}, owner, true)
+	mustStatus(t, created, http.StatusCreated)
+
+	invite := decode[inviteJSON](t, created)
+	token := invite.URL[strings.LastIndex(invite.URL, "/")+1:]
+
+	accepted := call(t, h, http.MethodPost, "/api/v1/invitations/"+token+"/accept",
+		map[string]string{"display_name": name, "password": "senha-forte-123"}, nil, true)
+	mustStatus(t, accepted, http.StatusOK)
+
+	return sid(t, accepted)
+}
+
+func TestBothMembersShareTheSameTasks(t *testing.T) {
+	h := newHandler(t)
+	owner := setupOwner(t, h)
+
+	me := decode[sessionJSON](t, call(t, h, http.MethodGet, "/api/v1/me", nil, owner, true))
+	task := createTask(t, h, owner, map[string]any{
+		"title":       "Limpeza semanal",
+		"dtstart":     "2026-11-30",
+		"rrule":       "FREQ=WEEKLY;BYDAY=MO",
+		"assignee_id": me.User.ID,
+	})
+
+	member := joinHousehold(t, h, owner, "bia@example.com", "Bia")
+
+	// The member sees the same task and the same occurrence.
+	list := decode[taskListJSON](t, call(t, h, http.MethodGet, "/api/v1/tasks", nil, member, true))
+	if len(list.Items) != 1 || list.Items[0].ID != task.ID {
+		t.Fatalf("member does not see the owner's task: %#v", list.Items)
+	}
+
+	today := listOccurrences(t, h, member, "?bucket=today")
+	if len(today.Items) != 1 {
+		t.Fatalf("member sees %d occurrences today, want 1", len(today.Items))
+	}
+
+	// Completion records who actually did it, not who created the task.
+	rec := call(t, h, http.MethodPost, "/api/v1/occurrences/"+today.Items[0].ID+"/complete",
+		map[string]any{}, member, true)
+	mustStatus(t, rec, http.StatusOK)
+	if done := decode[occurrenceJSON](t, rec); done.CompletedBy == nil || done.CompletedBy.DisplayName != "Bia" {
+		t.Fatalf("completed_by = %#v", done.CompletedBy)
+	}
+
+	// The owner sees the completion in the same task history.
+	history := decode[occurrenceListJSON](t,
+		call(t, h, http.MethodGet, "/api/v1/tasks/"+task.ID+"/occurrences", nil, owner, true))
+
+	var completed *occurrenceJSON
+	for i := range history.Items {
+		if history.Items[i].Status == "done" {
+			completed = &history.Items[i]
+		}
+	}
+	if completed == nil {
+		t.Fatalf("no completed occurrence in the owner history: %#v", history.Items)
+	}
+	if completed.DueOn != "2026-11-30" {
+		t.Fatalf("completed occurrence due_on = %s", completed.DueOn)
+	}
+	if completed.CompletedBy == nil || completed.CompletedBy.DisplayName != "Bia" {
+		t.Fatalf("owner history completed_by = %#v", completed.CompletedBy)
 	}
 }

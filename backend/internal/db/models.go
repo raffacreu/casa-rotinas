@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Household struct {
@@ -43,6 +44,43 @@ type Session struct {
 	ExpiresAt  time.Time `json:"expires_at"`
 	LastSeenAt time.Time `json:"last_seen_at"`
 	CreatedAt  time.Time `json:"created_at"`
+}
+
+type Subject struct {
+	ID          uuid.UUID `json:"id"`
+	HouseholdID uuid.UUID `json:"household_id"`
+	Name        string    `json:"name"`
+	Kind        string    `json:"kind"`
+	Notes       string    `json:"notes"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+type Task struct {
+	ID          uuid.UUID   `json:"id"`
+	HouseholdID uuid.UUID   `json:"household_id"`
+	Title       string      `json:"title"`
+	Notes       string      `json:"notes"`
+	Category    string      `json:"category"`
+	AssigneeID  *uuid.UUID  `json:"assignee_id"`
+	SubjectID   *uuid.UUID  `json:"subject_id"`
+	Rrule       *string     `json:"rrule"`
+	Dtstart     time.Time   `json:"dtstart"`
+	DueTime     pgtype.Time `json:"due_time"`
+	Active      bool        `json:"active"`
+	CreatedBy   uuid.UUID   `json:"created_by"`
+	CreatedAt   time.Time   `json:"created_at"`
+}
+
+type TaskOccurrence struct {
+	ID          uuid.UUID  `json:"id"`
+	HouseholdID uuid.UUID  `json:"household_id"`
+	TaskID      uuid.UUID  `json:"task_id"`
+	DueOn       time.Time  `json:"due_on"`
+	Status      string     `json:"status"`
+	CompletedBy *uuid.UUID `json:"completed_by"`
+	CompletedAt *time.Time `json:"completed_at"`
+	Note        string     `json:"note"`
+	CreatedAt   time.Time  `json:"created_at"`
 }
 
 type User struct {

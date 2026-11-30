@@ -51,6 +51,37 @@ func (q *Queries) GetHousehold(ctx context.Context, id uuid.UUID) (Household, er
 	return i, err
 }
 
+const listHouseholds = `-- name: ListHouseholds :many
+SELECT id, name, timezone, created_at FROM households ORDER BY created_at
+`
+
+// ListHouseholds feeds the occurrence materialization job, which works across
+// every tenant on purpose. It never runs on a request path (AGENTS.md R1).
+func (q *Queries) ListHouseholds(ctx context.Context) ([]Household, error) {
+	rows, err := q.db.Query(ctx, listHouseholds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Household
+	for rows.Next() {
+		var i Household
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Timezone,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateHousehold = `-- name: UpdateHousehold :one
 UPDATE households
 SET name     = COALESCE($1, name),

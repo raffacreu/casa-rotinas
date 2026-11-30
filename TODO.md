@@ -5,16 +5,9 @@ authoritative checklist lives in the matching brief under `docs/milestones/`.
 
 ## Now
 
-_Nada em andamento. Próximo: M2.5 (estoque)._
+_Nada em andamento. Próximo: M3._
 
 ## Next
-
-- [ ] **M2.5 — Estoque (inventário)** · branch `feat/inventory` (brief a criar em `docs/milestones/M2.5-inventory.md`)
-  - [ ] migração `0004_inventory`: `inventory_items`, `inventory_movements`, `quantity_value`/`unit` em `shopping_items`
-  - [ ] CRUD + `consume` / `adjust` / `finish` + `checkout` compras→estoque
-  - [ ] `/inventory`: busca, local, "acabando"/"sem estoque", histórico de movimentos
-  - [ ] nav de 5 abas; "Guardar no estoque" em `/shopping/[id]`
-  - [ ] ADR 0006 + SPEC §6/§7/§8 + seed/export do M5
 
 - [ ] M3 — subjects, maintenance, health/pets
 - [ ] M4 — recipes and weekly meal plan
@@ -28,9 +21,24 @@ _Nada em andamento. Próximo: M2.5 (estoque)._
 - [ ] `tasks.due_time`: API aceita/retorna, mas o form do M1 não tem campo de hora
 - [ ] filtro por responsável na lista de tarefas (o brief do M1 cita, a API não tem)
 - [ ] `make db-shell` + `docs/queries.sql` com as consultas de inspeção (DX, opcional)
-- [ ] seed/export do M5 precisam incluir `inventory_items`/`inventory_movements` — concluir no M2.5
+- [ ] seed/export do M5 precisam incluir `inventory_items`/`inventory_movements` — M5
+- [ ] passada visual em browser real (375px/1280px) das telas de Compras e Estoque
 
 ## Done
+
+- [x] **M2.5 — Estoque (inventário)** · branch `feat/inventory` · done 2026-11-30
+  - [x] brief `docs/milestones/M2.5-inventory.md` + ADR 0006 + SPEC §6/§7/§8/§10
+  - [x] migration `0004_inventory`: `inventory_items`, `inventory_movements`, `quantity_value`/`unit` em `shopping_items`
+  - [x] queries `inventory.sql` + ajustes em `shopping.sql` + `make sqlc`
+  - [x] CRUD `/inventory` + `consume` / `adjust` / `finish` / `movements`
+  - [x] `checkout` compras→estoque em transação + quantidade/unidade nos itens de compra
+  - [x] `/inventory`: busca, filtros, grupos "sem estoque"/"acabando"/"no estoque", ações rápidas e histórico
+  - [x] "Guardar no estoque" / "Descartar marcados" em `/shopping/[id]`
+  - [x] nav de 5 abas + diálogo do item com quantidade/unidade
+  - [x] estados vazio/carregando/erro; layout conferido a 375px e 1280px
+  - [x] httptest por endpoint + isolamento; Vitest de quantidade/grupos
+  - [x] `make check` verde e `make build`
+  - [ ] merge na `main` + push
 
 - [x] **M2 — Shopping lists** · branch `feat/m2-shopping` · done 2026-11-30
   - [x] branch criada a partir da `main` (main limpa em `cf24da4`)

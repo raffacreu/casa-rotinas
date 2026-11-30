@@ -32,6 +32,11 @@ data stays on the household's machine, no third-party SaaS dependency.
 | Styling    | Tailwind CSS 4; hand-rolled components in `web/src/lib/ui`             |
 | Deploy     | one Go binary with the SPA embedded via `//go:embed`                   |
 
+SvelteKit 3 note: there is **no** `svelte.config.js`. The adapter and all kit
+options live inside `sveltekit({...})` in `web/vite.config.ts`. `$lib` is an
+explicit Vite alias plus a `paths` entry in `web/tsconfig.json`; the implicit
+alias was removed in SvelteKit 3.
+
 No ORM. No Angular. No new framework. A new dependency needs a one-line
 justification in the PR/commit description.
 
@@ -74,7 +79,7 @@ make migrate      # goose up
 make migrate-new name=add_tasks
 make sqlc         # regenerate backend/internal/db from queries/ + migrations/
 make test         # go test ./... && npm test
-make lint         # gofmt -l, go vet, svelte-check, eslint
+make lint         # gofmt -l, go vet, svelte-check (see docs/decisions/0001)
 make check        # lint + test  <-- required before "done"
 make seed         # demo household with sample data
 make backup       # pg_dump into ./backups/

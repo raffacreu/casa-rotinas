@@ -4,6 +4,22 @@
 **Depends on:** nothing.
 **Read first:** `AGENTS.md`, `SPEC.md` §2–§4, §7 (auth/session tables), §9.
 
+## Status
+
+**Done** — 2026-11-30, branch `feat/m0-foundation`. `make check` green; end-to-end
+smoke test (setup → invite → accept → logout) passed against the built binary.
+
+Deliberate additions and findings, so later sessions are not surprised:
+
+- `GET /api/v1/setup` returns `{ "needs_setup": bool }`. It is public and lets a
+  fresh instance redirect to `/setup` instead of showing an impossible login form.
+  Not in the original brief; it is required by the login page.
+- SvelteKit 3 no longer reads `svelte.config.js`. The adapter is configured inside
+  `sveltekit({...})` in `web/vite.config.ts`, and `$lib` is an explicit alias.
+- Lint is `svelte-check`, not eslint — see `docs/decisions/0001-lint-tooling.md`.
+- `make test` brings Postgres up and runs `go test -p 1` because packages share
+  one test database. Do not remove `-p 1` without giving each package its own DB.
+
 ## Goal
 
 A running skeleton you can log into. No household features yet — but the
@@ -47,6 +63,7 @@ specified in `SPEC.md` §7. Notes:
 
 ```
 POST   /api/v1/setup                       -> 201 {household,user,session}  | 409 if users exist
+GET    /api/v1/setup                       -> 200 {needs_setup: bool}       (public)
 POST   /api/v1/auth/login                  -> 200 {user,household}          | 401
 POST   /api/v1/auth/logout                 -> 204
 GET    /api/v1/me                          -> 200 {user,household,role}     | 401
@@ -113,16 +130,16 @@ curl -s localhost:8080/api/v1/health
 
 ## Checklist
 
-- [ ] compose + Makefile + `.env.example` + README quickstart
-- [ ] migrations 0001 + `make sqlc` generating without diff
-- [ ] `httpx` middleware chain complete (R8, R9, R10, R12)
-- [ ] Argon2id params implemented as specified
-- [ ] setup / login / logout / me / household / invitations
-- [ ] SPA routes: setup, login, invite, today placeholder, settings
-- [ ] responsive shell (bottom tabs at 375px, top nav at 1280px)
-- [ ] `make backup` writes a dated dump
-- [ ] httptest coverage for every endpoint above
-- [ ] `make check` green
+- [x] compose + Makefile + `.env.example` + README quickstart
+- [x] migrations 0001 + `make sqlc` generating without diff
+- [x] `httpx` middleware chain complete (R8, R9, R10, R12)
+- [x] Argon2id params implemented as specified
+- [x] setup / login / logout / me / household / invitations
+- [x] SPA routes: setup, login, invite, today placeholder, settings
+- [x] responsive shell (bottom tabs at 375px, top nav at 1280px)
+- [x] `make backup` writes a dated dump
+- [x] httptest coverage for every endpoint above
+- [x] `make check` green
 
 ## Handoff
 

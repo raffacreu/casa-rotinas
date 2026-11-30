@@ -38,7 +38,7 @@ _Nada em andamento. Próximo: M3._
   - [x] estados vazio/carregando/erro; layout conferido a 375px e 1280px
   - [x] httptest por endpoint + isolamento; Vitest de quantidade/grupos
   - [x] `make check` verde e `make build`
-  - [ ] merge na `main` + push
+  - [x] merge na `main` + push
 
 - [x] **M2 — Shopping lists** · branch `feat/m2-shopping` · done 2026-11-30
   - [x] branch criada a partir da `main` (main limpa em `cf24da4`)

@@ -20,6 +20,7 @@
 		{ href: '/', label: 'Hoje' },
 		{ href: '/tasks', label: 'Tarefas' },
 		{ href: '/shopping', label: 'Compras' },
+		{ href: '/inventory', label: 'Estoque' },
 		{ href: '/settings', label: 'Ajustes' }
 	];
 
@@ -73,7 +74,7 @@
 		</main>
 
 		<nav
-			class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+			class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
 			aria-label="Principal"
 		>
 			{#each navItems as item}

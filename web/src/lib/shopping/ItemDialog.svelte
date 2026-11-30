@@ -3,9 +3,12 @@
 	import {
 		SHOPPING_CATEGORIES,
 		SHOPPING_CATEGORY_LABELS,
+		SHOPPING_UNITS,
+		SHOPPING_UNIT_LABELS,
 		type ShoppingCategory,
 		type ShoppingItem,
-		type ShoppingItemInput
+		type ShoppingItemInput,
+		type ShoppingUnit
 	} from '$lib/api/shopping';
 	import Alert from '$lib/ui/Alert.svelte';
 	import Button from '$lib/ui/Button.svelte';
@@ -25,7 +28,9 @@
 	// svelte-ignore state_referenced_locally
 	let name = $state(item.name);
 	// svelte-ignore state_referenced_locally
-	let quantity = $state(item.quantity ?? '');
+	let quantity = $state(item.quantityValue != null ? String(item.quantityValue) : '');
+	// svelte-ignore state_referenced_locally
+	let unit = $state<ShoppingUnit>(item.unit ?? 'un');
 	// svelte-ignore state_referenced_locally
 	let category = $state<ShoppingCategory | ''>(item.category ?? '');
 	let saving = $state(false);
@@ -40,13 +45,24 @@
 			return;
 		}
 
+		const raw = quantity.trim().replace(',', '.');
+		const amount = raw === '' ? 0 : Number(raw);
+		if (Number.isNaN(amount) || amount < 0) {
+			fields = { quantity_value: 'informe uma quantidade válida' };
+			return;
+		}
+
 		saving = true;
 		error = '';
 		fields = {};
 		try {
 			await onsave({
 				name: name.trim(),
-				quantity: quantity.trim(),
+				// Clearing the field removes the structured amount; zero tells the
+				// API to clear both quantity_value and unit.
+				quantity: '',
+				quantityValue: amount === 0 ? null : amount,
+				unit: amount === 0 ? null : unit,
 				category: category === '' ? null : category
 			});
 			onclose();
@@ -97,15 +113,39 @@
 			required
 		/>
 
-		<Field
-			label="Quantidade"
-			name="quantity"
-			bind:value={quantity}
-			error={fields.quantity}
-			hint="Texto livre, ex.: 2 kg, 1 pacote"
-			autocomplete="off"
-			required={false}
-		/>
+		<div class="grid grid-cols-[1fr_auto] gap-3">
+			<label class="block">
+				<span class="mb-1.5 block text-sm font-medium text-stone-700">Quantidade</span>
+				<input
+					name="quantity_value"
+					type="text"
+					inputmode="decimal"
+					bind:value={quantity}
+					placeholder="—"
+					class="min-h-11 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+				/>
+				{#if fields.quantity_value}
+					<span class="mt-1 block text-xs text-red-600">{fields.quantity_value}</span>
+				{:else}
+					<span class="mt-1 block text-xs text-stone-500">
+						Vai para o estoque ao guardar as compras.
+					</span>
+				{/if}
+			</label>
+
+			<label class="block">
+				<span class="mb-1.5 block text-sm font-medium text-stone-700">Unidade</span>
+				<select
+					name="unit"
+					bind:value={unit}
+					class="min-h-11 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+				>
+					{#each SHOPPING_UNITS as option (option)}
+						<option value={option}>{SHOPPING_UNIT_LABELS[option]}</option>
+					{/each}
+				</select>
+			</label>
+		</div>
 
 		<label class="block">
 			<span class="mb-1.5 block text-sm font-medium text-stone-700">Categoria</span>

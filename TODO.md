@@ -5,6 +5,42 @@ authoritative checklist lives in the matching brief under `docs/milestones/`.
 
 ## Now
 
+- [ ] **M2 — Shopping lists** · branch `feat/m2-shopping`
+  - [ ] migration `0003_shopping`: `shopping_lists`, `shopping_items` (category com CHECK) + 2 índices
+  - [ ] queries + `make sqlc`
+  - [ ] lists: `GET` (open|archived|all), `POST`, `PATCH` (name/status), `DELETE` (409 se tiver itens)
+  - [ ] items: `GET`, `POST` (position = max+1), `PATCH`, `DELETE`
+  - [ ] `check` idempotente, `uncheck`, `clear-checked`
+  - [ ] archive + lista aberta mais recente como padrão
+  - [ ] polling: focus + `visibilitychange` + 15s, limpo no unmount (sem SSE)
+  - [ ] `/shopping` e `/shopping/[id]`: quick add fixo, contador `7 de 12`, grupo "no carrinho", chips por categoria
+  - [ ] estados vazio/carregando/erro; 375px e 1280px
+  - [ ] httptest por endpoint (feliz + falha), isolamento entre casas
+  - [ ] `make check` verde
+  - [ ] merge na `main` + push
+
+## Next
+
+- [ ] M3 — subjects, maintenance, health/pets
+- [ ] M4 — recipes and weekly meal plan
+- [ ] M5 — PWA, backup/restore, export, audit
+- [ ] v2 — finances
+
+## Débitos e lacunas conhecidas
+
+- [ ] rate limit de login por IP (SPEC §9) — lacuna do M0, nunca implementado
+- [ ] ocorrência de manutenção pulada deve continuar visível como atrasada (SPEC §11) — M3
+- [ ] `tasks.due_time`: API aceita/retorna, mas o form do M1 não tem campo de hora
+- [ ] filtro por responsável na lista de tarefas (o brief do M1 cita, a API não tem)
+- [ ] `make db-shell` + `docs/queries.sql` com as consultas de inspeção (DX, opcional)
+
+## Done
+
+- [x] **Password change and recovery** · branch `feat/password` · done 2026-11-30
+  - [x] trocar a própria senha em Ajustes (encerra as outras sessões)
+  - [x] dono gera senha temporária para outro membro, mostrada uma vez
+  - [x] `make passwd email=...` para quem está trancado (ADR 0004)
+
 - [x] **M1 — Tasks, recurrence and Today** · branch `feat/m1-tasks` · done 2026-11-30
   - [x] migration `0002_tasks`: `subjects` (schema only), `tasks`, `task_occurrences` + indexes
   - [x] RRULE parse/validate/expand in Go (reject sub-daily and exploding rules)
@@ -20,18 +56,6 @@ authoritative checklist lives in the matching brief under `docs/milestones/`.
   - [x] skip with a reason from Today and reopen from the history
   - [x] `make check` green
 
-## Next
-
-- [ ] **M2 — Shopping lists** · branch `feat/m2-shopping`
-  - brief: `docs/milestones/M2-shopping.md`
-
-## Done
-
-- [x] **Password change and recovery** · branch `feat/password` · done 2026-11-30
-  - [x] trocar a própria senha em Ajustes (encerra as outras sessões)
-  - [x] dono gera senha temporária para outro membro, mostrada uma vez
-  - [x] `make passwd email=...` para quem está trancado (ADR 0004)
-
 - [x] **M0 — Foundation** · branch `feat/m0-foundation` · done 2026-11-30
   - [x] compose, Makefile, Dockerfile, `.env.example`, `.dockerignore`
   - [x] migration `0001_init` + sqlc wired and generating
@@ -42,11 +66,3 @@ authoritative checklist lives in the matching brief under `docs/milestones/`.
   - [x] responsive shell (bottom tabs at 375px, top nav at 1280px)
   - [x] httptest coverage for every endpoint + password/CSRF unit tests
   - [x] `make check` green, binary smoke-tested, `make backup` verified
-
-## Backlog
-
-- [ ] M3 — subjects, maintenance, health/pets
-- [ ] M4 — recipes and weekly meal plan
-- [ ] M5 — PWA, backup/restore, export, audit
-- [ ] rate limit de login por IP (SPEC §9) — lacuna do M0, nunca implementado
-- [ ] v2 — finances

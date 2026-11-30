@@ -24,6 +24,13 @@ make dev                      # API on :8080, web with hot reload on :5173
 Open <http://localhost:5173>. The first visit redirects to `/setup`, where you
 create the household and its owner. Invite the second person from **Ajustes**.
 
+`make dev` reads `.env` but honours an exported `DATABASE_URL`, which is handy to
+try another database without editing the file:
+
+```bash
+DATABASE_URL="postgres://casa:casa@localhost:5432/casa_m1?sslmode=disable" make dev
+```
+
 Single binary (production-ish, SPA embedded):
 
 ```bash

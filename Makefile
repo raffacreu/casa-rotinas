@@ -20,10 +20,10 @@ db: ## Start Postgres and wait until healthy
 	@echo "db: ready on localhost:5432"
 
 dev: db ## Run API (air) and web (vite) with hot reload
-	@set -a; if [ -z "$$DATABASE_URL" ]; then \
-		test -f .env || { echo "missing .env; copy .env.example and fill it in"; exit 1; }; \
-		. ./.env; \
-	fi; set +a; \
+	@test -f .env || { echo "missing .env; copy .env.example and fill it in"; exit 1; }; \
+	db_override="$$DATABASE_URL"; \
+	set -a; . ./.env; set +a; \
+	if [ -n "$$db_override" ]; then export DATABASE_URL="$$db_override"; fi; \
 		trap 'kill 0' INT TERM EXIT; \
 		( cd backend && air -c .air.toml ) & \
 		( cd web && $(NPM) run dev ) & \
@@ -72,10 +72,10 @@ build: ## Build the single binary into ./bin
 passwd: ## Reset a password from the shell: make passwd email=you@example.com
 	@test -n "$(email)" || { echo "usage: make passwd email=<email>"; exit 1; }
 	@test -x ./bin/casa-rotinas || { echo "build first: make build"; exit 1; }
-	@set -a; if [ -z "$$DATABASE_URL" ]; then \
-		test -f .env || { echo "missing .env; copy .env.example and fill it in"; exit 1; }; \
-		. ./.env; \
-	fi; set +a; \
+	@test -f .env || { echo "missing .env; copy .env.example and fill it in"; exit 1; }; \
+	db_override="$$DATABASE_URL"; \
+	set -a; . ./.env; set +a; \
+	if [ -n "$$db_override" ]; then export DATABASE_URL="$$db_override"; fi; \
 		printf 'nova senha: '; read -r -s pw; echo; \
 		printf 'repita a senha: '; read -r -s pw2; echo; \
 		test "$$pw" = "$$pw2" || { echo "as senhas não conferem"; exit 1; }; \

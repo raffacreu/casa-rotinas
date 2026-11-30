@@ -14,12 +14,12 @@
 	const isPublic = $derived(PUBLIC_PREFIXES.some((prefix) => page.url.pathname.startsWith(prefix)));
 	const showShell = $derived(ready && session.current !== null && !isPublic);
 
-	type NavItem = { href: string; label: string; soon?: string };
+	type NavItem = { href: string; label: string };
 
 	const navItems: NavItem[] = [
 		{ href: '/', label: 'Hoje' },
 		{ href: '/tasks', label: 'Tarefas' },
-		{ href: '/shopping', label: 'Compras', soon: 'M2' },
+		{ href: '/shopping', label: 'Compras' },
 		{ href: '/settings', label: 'Ajustes' }
 	];
 
@@ -51,23 +51,14 @@
 
 				<nav class="flex items-center gap-1" aria-label="Principal">
 					{#each navItems as item}
-						{#if item.soon}
-							<span
-								class="cursor-not-allowed rounded-md px-3 py-1.5 text-sm text-stone-400"
-								title="Disponível no {item.soon}"
-							>
-								{item.label}
-							</span>
-						{:else}
-							<a
-								href={item.href}
-								class="rounded-md px-3 py-1.5 text-sm {isActive(item.href)
-									? 'bg-stone-100 font-medium text-stone-900'
-									: 'text-stone-600 hover:bg-stone-50'}"
-							>
-								{item.label}
-							</a>
-						{/if}
+						<a
+							href={item.href}
+							class="rounded-md px-3 py-1.5 text-sm {isActive(item.href)
+								? 'bg-stone-100 font-medium text-stone-900'
+								: 'text-stone-600 hover:bg-stone-50'}"
+						>
+							{item.label}
+						</a>
 					{/each}
 				</nav>
 
@@ -86,25 +77,16 @@
 			aria-label="Principal"
 		>
 			{#each navItems as item}
-				{#if item.soon}
-					<span
-						class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] text-stone-300"
-						title="Disponível no {item.soon}"
-					>
-						{item.label}
-					</span>
-				{:else}
-					<a
-						href={item.href}
-						class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] {isActive(
-							item.href
-						)
-							? 'font-medium text-indigo-600'
-							: 'text-stone-500'}"
-					>
-						{item.label}
-					</a>
-				{/if}
+				<a
+					href={item.href}
+					class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] {isActive(
+						item.href
+					)
+						? 'font-medium text-indigo-600'
+						: 'text-stone-500'}"
+				>
+					{item.label}
+				</a>
 			{/each}
 		</nav>
 	</div>
